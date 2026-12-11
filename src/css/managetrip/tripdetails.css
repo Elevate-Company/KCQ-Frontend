@@ -1,249 +1,78 @@
-/* Trip Details Page Styles */
+/* ==========================================================================
+   Trip Details (trip-details.js): header, schedule + boat cards, passengers
+   table and the edit-schedule dialog. Screen-prefixed (.tripd-*) only; cards,
+   tables, badges, buttons and inputs come from theme.css.
+   ========================================================================== */
 
-/* Card styles */
-.schedule-card {
-  transition: all 0.3s ease;
-  border-radius: 8px;
+/* Header */
+.tripd-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.tripd-head-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.tripd-title-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.tripd-route { margin: 0; font-size: 24px; font-weight: 600; line-height: 32px; letter-spacing: -0.01em; color: var(--ink); overflow-wrap: anywhere; }
+.tripd-route-arrow { margin: 0 .3em; vertical-align: -0.125em; color: var(--ink-muted); }
+.tripd-meta { margin: 0; color: var(--ink-muted); }
+
+/* Cards */
+.tripd-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 20px; align-items: stretch; }
+.tripd-card { display: flex; flex-direction: column; gap: 16px; }
+.tripd-card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 32px; }
+
+/* Schedule: departure tile · duration · arrival tile */
+.tripd-timeline { display: grid; grid-template-columns: minmax(0, 1fr) 120px minmax(0, 1fr); align-items: center; gap: 12px; }
+.tripd-tile { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--r-tile); background: var(--popover); }
+.tripd-tile-label { display: flex; align-items: center; gap: 6px; font-size: var(--fs-xs); font-weight: 500; color: var(--ink-muted); }
+.tripd-tile-time { font-size: 24px; font-weight: 600; line-height: 32px; letter-spacing: -0.01em; color: var(--ink); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tripd-tile-date { min-height: 20px; font-size: var(--fs-sm); color: var(--ink-muted); }
+.tripd-duration { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; color: var(--ink-muted); }
+.tripd-duration-label { font-size: var(--fs-xs); }
+.tripd-duration-line { display: flex; align-items: center; gap: 6px; width: 100%; }
+.tripd-duration-line > span { flex: 1; height: 1px; background: var(--border); }
+.tripd-duration-value { font-size: var(--fs-card-title); font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+
+/* Locked-schedule note (non-upcoming trips). ink-soft: ink-muted on wash is below AA. */
+.tripd-locked { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: var(--r-control); background: var(--wash); color: var(--ink-soft); font-size: var(--fs-sm); }
+.tripd-locked svg { flex: none; color: var(--ink-muted); }
+
+/* Boat facts */
+.tripd-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 0; }
+.tripd-facts > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.tripd-facts dt { font-size: var(--fs-xs); font-weight: 500; color: var(--ink-muted); }
+.tripd-facts dd { margin: 0; font-weight: 500; color: var(--ink); overflow-wrap: anywhere; }
+
+.tripd-notes { margin: 0; color: var(--ink-soft); white-space: pre-wrap; }
+
+/* Passengers */
+.tripd-pax-title { display: flex; align-items: center; gap: 8px; }
+.tripd-pax-table tbody td { height: 48px; }
+.tripd-pax-table th:last-child, .tripd-pax-action { width: 64px; text-align: right; }
+.tripd-type { text-transform: capitalize; }
+
+/* Edit-schedule dialog */
+.modal.tripd-modal { --bs-modal-width: 540px; }
+.tripd-modal-head { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.tripd-modal-sub { margin: 0; color: var(--ink-muted); overflow-wrap: anywhere; }
+.tripd-modal-body { display: flex; flex-direction: column; gap: 16px; }
+.tripd-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.tripd-req { color: var(--danger); }
+
+.tripd-preview { display: flex; align-items: center; gap: 16px; padding: 14px 16px; border: 1px solid transparent; border-radius: var(--r-tile); background: var(--wash); }
+.tripd-preview.is-error { background: var(--popover); border-color: var(--danger); } /* danger text needs a white ground for AA */
+.tripd-preview-icon { width: 36px; height: 36px; flex: none; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--r-tile); background: var(--popover); color: var(--primary); }
+.tripd-preview.is-error .tripd-preview-icon { background: var(--danger-subtle); color: var(--danger); }
+.tripd-preview-text { flex: 1; display: flex; flex-direction: column; min-width: 0; line-height: 18px; }
+.tripd-preview-label { font-size: var(--fs-xs); font-weight: 500; color: var(--ink-soft); }
+.tripd-preview.is-error .tripd-preview-label { color: var(--ink-muted); }
+.tripd-preview-range { font-size: var(--fs-sm); color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.tripd-preview-error { font-size: var(--fs-sm); color: var(--danger); }
+.tripd-preview-value { font-size: 20px; font-weight: 600; line-height: 28px; color: var(--ink); white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* Tablet: stack the two cards so the time tiles keep their size */
+@media (max-width: 1279px) {
+  .tripd-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
-.schedule-card:hover {
-  box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+@media (max-width: 575px) {
+  .tripd-timeline { grid-template-columns: minmax(0, 1fr); }
+  .tripd-form-grid { grid-template-columns: minmax(0, 1fr); }
+  .tripd-facts { grid-template-columns: minmax(0, 1fr); }
 }
-
-/* Schedule info styles */
-.time-info {
-  display: flex;
-  align-items: center;
-  padding: 10px;
-  background-color: #f8f9fa;
-  border-radius: 6px;
-  margin-bottom: 15px;
-}
-
-.time-info i {
-  font-size: 1.2rem;
-  margin-right: 10px;
-  color: #0a215a;
-}
-
-/* Modal styles */
-.schedule-modal .modal-content {
-  border-radius: 8px;
-  border: none;
-  box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
-  overflow: hidden;
-}
-
-.schedule-modal .modal-header {
-  border-top-left-radius: 0;
-  border-top-right-radius: 0;
-  padding: 15px 20px;
-  background-color: #0a215a;
-}
-
-.schedule-modal .modal-title {
-  font-size: 1.2rem;
-  font-weight: 600;
-}
-
-.schedule-modal .modal-body {
-  padding: 20px;
-}
-
-.schedule-modal .form-control {
-  border-radius: 4px;
-  border: 1px solid #ced4da;
-  padding: 10px 12px;
-  height: 45px;
-  transition: all 0.3s ease;
-}
-
-.schedule-modal .form-control:focus {
-  border-color: #0a215a;
-  box-shadow: 0 0 0 0.25rem rgba(10, 33, 90, 0.1);
-}
-
-.schedule-modal .form-label {
-  font-weight: 500;
-  margin-bottom: 8px;
-}
-
-.schedule-modal .form-text {
-  font-size: 0.85rem;
-  color: #6c757d;
-}
-
-/* Input with icon styling */
-.input-with-icon {
-  position: relative;
-}
-
-.input-with-icon i {
-  position: absolute;
-  right: 12px;
-  top: 50%;
-  transform: translateY(-50%);
-  color: #6c757d;
-  z-index: 10;
-  pointer-events: none;
-}
-
-.input-with-icon input {
-  padding-right: 35px;
-}
-
-/* Date input styling */
-.date-input {
-  font-size: 0.95rem;
-  color: #212529;
-  background-color: #fff;
-}
-
-.date-input::-webkit-calendar-picker-indicator {
-  opacity: 0;
-  width: 36px;
-  height: 30px;
-  cursor: pointer;
-}
-
-/* Duration preview styling */
-.duration-preview {
-  background-color: #f8f9fa;
-  border-left: 4px solid #0a215a;
-  padding: 15px;
-  border-radius: 4px;
-  margin-bottom: 20px;
-}
-
-.duration-preview h6 {
-  color: #212529;
-  font-size: 1rem;
-  margin-bottom: 8px;
-}
-
-.duration-preview i {
-  color: #0a215a;
-  margin-right: 8px;
-}
-
-/* Button styling */
-.schedule-modal .modal-footer {
-  padding: 15px 20px;
-  border-top: none;
-}
-
-.schedule-modal .cancel-btn {
-  background-color: #f8f9fa;
-  border-color: #ced4da;
-  color: #212529;
-  border-radius: 4px;
-  padding: 8px 16px;
-  font-weight: 500;
-  min-width: 100px;
-}
-
-.schedule-modal .cancel-btn:hover {
-  background-color: #e9ecef;
-  border-color: #ced4da;
-}
-
-.schedule-modal .save-btn {
-  background-color: #0a215a;
-  border-color: #0a215a;
-  border-radius: 4px;
-  padding: 8px 16px;
-  font-weight: 500;
-  min-width: 140px;
-}
-
-.schedule-modal .save-btn:hover {
-  background-color: #061639;
-  border-color: #061639;
-}
-
-/* Schedule info actions */
-.schedule-info-actions {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-}
-
-/* Status indicator styling */
-.status-indicator {
-  display: inline-flex;
-  align-items: center;
-  background-color: #f8f9fa;
-  border-radius: 4px;
-  padding: 6px 12px;
-  font-size: 0.75rem;
-  color: #212529;
-  text-transform: uppercase;
-  font-weight: 500;
-  letter-spacing: 0.5px;
-}
-
-.status-indicator i {
-  color: #212529;
-  margin-right: 6px;
-}
-
-/* Edit button styling */
-.edit-schedule-btn {
-  transition: all 0.2s ease;
-  font-size: 0.75rem;
-  border-radius: 4px;
-  border-color: #0d6efd;
-  color: #0d6efd;
-  padding: 4px 12px !important;
-  text-transform: none;
-  letter-spacing: 0px;
-  font-weight: normal;
-}
-
-.edit-schedule-btn:hover {
-  background-color: #0d6efd;
-  border-color: #0d6efd;
-  color: white;
-  transform: none;
-  box-shadow: none;
-}
-
-/* Success message animation */
-.schedule-update-success {
-  animation: fadeInOut 2s ease;
-}
-
-@keyframes fadeInOut {
-  0% { opacity: 0; }
-  20% { opacity: 1; }
-  80% { opacity: 1; }
-  100% { opacity: 0; }
-}
-
-/* Responsive styles */
-@media (max-width: 768px) {
-  .schedule-card {
-    margin-bottom: 20px;
-  }
-  
-  .schedule-modal .modal-body {
-    padding: 15px;
-  }
-  
-  .schedule-modal .form-control {
-    height: 40px;
-  }
-  
-  .duration-preview {
-    padding: 12px;
-  }
-  
-  .schedule-modal .modal-footer {
-    flex-direction: column;
-    gap: 10px;
-  }
-  
-  .schedule-modal .modal-footer button {
-    width: 100%;
-  }
-} 

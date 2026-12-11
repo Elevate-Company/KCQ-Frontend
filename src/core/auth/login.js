@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
+import { API_BASE_URL } from '../../config';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
+import { LuAlertCircle } from 'react-icons/lu';
 import '../../css/auth/login.css';
 import logo from '../../assets/Logo1.png';
 
 function Login() {
-    const [employeeNumber, setEmployeeNumber] = useState('');
+    const [username, setUsername] = useState('');
     const [password, setPassword] = useState('');
     const [error, setError] = useState('');
     const navigate = useNavigate();
@@ -14,23 +16,17 @@ function Login() {
         event.preventDefault();
         setError('');
 
-        console.log('Submitting login form');
-
         try {
-            const apiUrl = process.env.REACT_APP_API_BASE_URL || 'http://127.0.0.1:8000';
+            const apiUrl = API_BASE_URL;
             const response = await fetch(`${apiUrl}/api/auth/login/`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
                 },
-                body: JSON.stringify({ employee_number: employeeNumber, password }),
+                body: JSON.stringify({ username, password }),
             });
 
-            console.log('Response received:', response);
-
             const data = await response.json();
-
-            console.log('Response data:', data);
 
             if (!response.ok) {
                 console.error('Login failed:', data);
@@ -43,7 +39,7 @@ function Login() {
             localStorage.setItem('username', data.username);
             localStorage.setItem('employeeNumber', data.employee_number);
             toast.success('Login successful!');
-            navigate('/dashboard');
+            navigate('/dashboard', { replace: true });
 
         } catch (error) {
             console.error('Error during login:', error);
@@ -52,65 +48,65 @@ function Login() {
         }
     };
 
-    const handleKeyPress = (event) => {
-        if (event.key === 'Enter') {
-            event.preventDefault();
-            handleSubmit(event);
-        }
-    };
-
     return (
-        <div className="h-100 d-flex justify-content-center align-items-center">
-            <div className="login-container">
-                <img src={logo} alt="Logo" className="logo mt-4" />
-                <h2 className="title">Welcome to KCQ Express!</h2>
-                <p>Welcome back! Please login to access your account</p>
-                {error && <div className="alert alert-danger">{error}</div>}
-                <form onSubmit={handleSubmit}>
-                    <div>
-                        <label htmlFor="employeeNumber">Employee Number</label>
+        <div className="auth-page">
+            <div className="auth-card">
+                <img src={logo} alt="KCQ Express" className="auth-logo" />
+                <div className="auth-intro">
+                    <h1 className="auth-title">Welcome to KCQ Express</h1>
+                    <p className="auth-sub">Sign in with your username and password.</p>
+                </div>
+                {error && (
+                    <div className="kcq-alert tone-bad" role="alert">
+                        <LuAlertCircle size={16} strokeWidth={1.75} aria-hidden="true" />
+                        <span>{error}</span>
+                    </div>
+                )}
+                <form className="auth-form" onSubmit={handleSubmit}>
+                    <div className="kcq-field">
+                        <label htmlFor="username" className="kcq-field-label">Username</label>
                         <input
                             type="text"
-                            id="employeeNumber"
-                            placeholder="Enter your employee number"
-                            value={employeeNumber}
-                            onChange={(e) => setEmployeeNumber(e.target.value)}
-                            onKeyPress={handleKeyPress}
+                            id="username"
+                            name="username"
+                            className="kcq-input"
+                            placeholder="Enter your username"
+                            autoComplete="username"
+                            value={username}
+                            onChange={(e) => setUsername(e.target.value)}
                             required
                         />
                     </div>
-                    <div>
-                        <label htmlFor="password">Password</label>
+                    <div className="kcq-field">
+                        <label htmlFor="password" className="kcq-field-label">Password</label>
                         <input
                             type="password"
                             id="password"
+                            name="password"
+                            className="kcq-input"
                             placeholder="Enter your password"
+                            autoComplete="current-password"
                             value={password}
                             onChange={(e) => setPassword(e.target.value)}
-                            onKeyPress={handleKeyPress}
                             required
                         />
                     </div>
 
-                    {/* Remember me and Forgot Password links */}
-                    <div className="remember-forgot-container mb-4">
-                        <div className="remember-me">
+                    <div className="auth-row">
+                        <label className="auth-check" htmlFor="rememberMe">
                             <input type="checkbox" id="rememberMe" />
-                            <label htmlFor="rememberMe">Remember me</label>
-                        </div>
-                        <div className="forgot-password">
-                            <button
-                                type="button"
-                                className="btn p-0 fs-6"
-                                onClick={() => navigate('/forgot-password')}
-                                style={{ color: '#000' }}
-                            >
-                                Forgot Password?
-                            </button>
-                        </div>
+                            Remember me
+                        </label>
+                        <button
+                            type="button"
+                            className="btn btn-link"
+                            onClick={() => navigate('/forgot-password')}
+                        >
+                            Forgot password?
+                        </button>
                     </div>
 
-                    <button type="submit">Login</button>
+                    <button type="submit" className="btn btn-primary auth-submit">Log in</button>
                 </form>
             </div>
         </div>

@@ -1,220 +1,27 @@
-.managetrip {
-    box-shadow: 0px 4px 8px rgba(0, 0, 0, 0.1);
-    border: none;
-    margin: 20px auto;
-    width: 100%;
-    max-width: 1350px;
-    padding: 10px 15px;
-    border-radius: 10px;
-    height: auto;
-}
+/* ==========================================================================
+   Manage Trips: one table row (managetripcard.js) + the delete-trip dialog.
+   Screen CSS loads before theme.css, so overrides of theme classes use a
+   second class for specificity.
+   ========================================================================== */
 
-.card-body-managetrip {
-    width: 100%;
-    padding: 0;
-}
+.trips-stack { display: flex; flex-direction: column; line-height: 18px; min-width: 0; }
+.trips-route { color: var(--ink); font-weight: 500; overflow-wrap: anywhere; }
+.trips-stack a.trips-route { align-self: flex-start; }
+.trips-stack a.trips-route:hover,
+.trips-stack a.trips-route:focus-visible { color: var(--primary); text-decoration: underline; }
+.trips-route-arrow { margin: 0 6px; vertical-align: -2px; color: var(--ink-muted); }
+.trips-sub { font-size: var(--fs-xs); color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.trips-inline-boat { display: none; } /* shown on tablet, see managetrips.css */
+.trips-time { color: var(--ink); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.trips-boat { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trips-seats { color: var(--ink); font-weight: 500; }
 
-.table {
-    width: 100%;
-    margin-bottom: 1rem;
-    color: #212529;
-    border-collapse: collapse; /* Ensure borders are collapsed */
-}
+.trips-actions { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
+.trips-table .trips-delete { color: var(--ink-muted); }
+.trips-table .trips-delete:hover,
+.trips-table .trips-delete:active { background: var(--danger-subtle); color: var(--danger); }
 
-.table-bordered {
-    border: 1px solid #dee2e6;
-}
-
-.table-bordered th,
-.table-bordered td {
-    border: 1px solid #dee2e6;
-    text-align: center; /* Center the content of the table cells */
-    vertical-align: middle; /* Center the content vertically */
-}
-
-.boat-logo-managetrip {
-    width: 30px;
-    height: auto;
-    display: block;
-    margin: auto;
-}
-
-.trash-button-managetrip {
-    background: none;
-    border: none;
-    color: #0a215a;
-    font-size: 14px;
-    cursor: pointer;
-    padding: 0;
-    transition: color 0.2s;
-}
-
-.trash-button-managetrip:hover {
-    color: #dc3545;
-}
-
-.view-details-button-managetrip {
-    background-color: #e6e9f0;
-    border: none;
-    border-radius: 25px;
-    color: #0a215a;
-    padding: 5px 15px;
-    font-size: 12px;
-    cursor: pointer;
-    width: 120px;
-    text-align: center;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
-    transition: all 0.2s ease;
-}
-
-.view-details-button-managetrip:hover {
-    background-color: #0a215a;
-    color: white;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
-}
-
-/* Trip card styles */
-.trip-card {
-    margin-bottom: 15px;
-    transition: transform 0.3s ease;
-}
-
-.trip-card:hover {
-    transform: translateY(-3px);
-}
-
-.trip-card .card {
-    border: none;
-    border-radius: 8px;
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
-    transition: all 0.3s ease;
-    background-color: #ffffff;
-}
-
-.trip-card .card:hover {
-    box-shadow: 0 5px 15px rgba(0, 0, 0, 0.12);
-}
-
-.trip-card h6 {
-    font-size: 0.8rem;
-    color: #6c757d;
-    font-weight: 600;
-}
-
-.trip-card p {
-    font-size: 0.9rem;
-    color: #212529;
-}
-
-.trip-card .badge {
-    font-size: 0.75rem;
-    padding: 5px 8px;
-    border-radius: 4px;
-}
-
-.trip-card .fa-arrow-right {
-    font-size: 0.75rem;
-    color: #0a215a;
-}
-
-/* Schedule container styles */
-.schedule-container {
-    background-color: #f8f9fa;
-    border-radius: 6px;
-    padding: 10px;
-}
-
-.departure-container, .arrival-container {
-    flex: 1;
-}
-
-.duration-container {
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    padding: 0 15px;
-    position: relative;
-}
-
-.duration-container:before, .duration-container:after {
-    content: '';
-    position: absolute;
-    width: 1px;
-    height: 70%;
-    background-color: #dee2e6;
-    top: 15%;
-}
-
-.duration-container:before {
-    left: 0;
-}
-
-.duration-container:after {
-    right: 0;
-}
-
-.duration-value {
-    font-weight: bold;
-    font-size: 0.9rem;
-    color: #0a215a;
-}
-
-/* Capacity badge */
-.capacity-badge {
-    display: inline-block;
-    background-color: #e6e9f0;
-    color: #0a215a;
-    padding: 4px 8px;
-    border-radius: 4px;
-    font-size: 0.75rem;
-}
-
-.trip-id {
-    font-size: 0.8rem;
-    color: #6c757d;
-}
-
-/* Responsive adjustments */
-@media (max-width: 992px) {
-    .trip-card .row {
-        flex-wrap: wrap;
-    }
-    
-    .trip-card .col-md-3,
-    .trip-card .col-md-4,
-    .trip-card .col-md-2,
-    .trip-card .col-md-1 {
-        flex: 0 0 100%;
-        max-width: 100%;
-        margin-bottom: 15px;
-    }
-    
-    .schedule-container {
-        flex-wrap: wrap;
-    }
-    
-    .departure-container,
-    .arrival-container,
-    .duration-container {
-        flex: 0 0 100%;
-        margin-bottom: 10px;
-        text-align: center;
-    }
-    
-    .duration-container:before,
-    .duration-container:after {
-        display: none;
-    }
-}
-
-@media (max-width: 768px) {
-    .trip-card .card-body {
-        padding: 15px 10px;
-    }
-    
-    .trip-card .col-md-2:last-child {
-        display: flex;
-        justify-content: center;
-        margin-top: 15px;
-    }
-}
+/* Delete dialog */
+.modal-body.trips-dialog { display: flex; flex-direction: column; gap: 20px; padding: 20px 20px 16px; }
+.trips-dialog .kcq-dialog-head p { overflow-wrap: anywhere; }
+.trips-reason { resize: vertical; }

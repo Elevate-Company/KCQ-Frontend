@@ -1,24 +1,36 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
-import Navbar from '../navbar/navbar';
+import {
+  LuAlertCircle,
+  LuAlertTriangle,
+  LuArrowLeft,
+  LuBanknote,
+  LuCheckCircle2,
+  LuCircle,
+  LuLoader2,
+  LuLuggage,
+  LuPrinter,
+  LuTicket,
+} from 'react-icons/lu';
 import '../../css/issueticket/checkout.css';
 import axios from 'axios';
+import { API_BASE_URL, BASE_FARE } from '../../config';
+import EmptyState from '../../components/ui/EmptyState';
+import { peso, formatDateTime } from '../../utils/format';
+import gcashLogo from '../../assets/gcash-logo.png';
+import mayaLogo from '../../assets/maya-logo.png';
 
-const apiUrl = process.env.REACT_APP_API_BASE_URL || 'http://127.0.0.1:8000';
-const STANDARD_PRICE = 400;
+const apiUrl = API_BASE_URL;
 
-// Define consistent colors for the application
-const THEME = {
-  primary: '#0a215a',
-  secondary: '#071c4d',
-  accent: '#e8f0fe',
-  success: '#34a853',
-  danger: '#ea4335',
-  warning: '#fbbc04',
-  dark: '#071440',
-  light: '#f8f9fa'
-};
+// Display-only metadata for the payment method cards (values match the API payment_method).
+const PAYMENT_METHODS = [
+  { value: 'CASH', id: 'cashOption', label: 'Cash', sub: 'Pay at the counter' },
+  { value: 'GCASH', id: 'gcashOption', label: 'GCash', sub: 'Reference no. required', logo: gcashLogo },
+  { value: 'MAYA', id: 'mayaOption', label: 'Maya', sub: 'Reference no. required', logo: mayaLogo },
+];
+
+const capitalize = (value) => (value ? value.charAt(0).toUpperCase() + value.slice(1) : '');
 
 // Validation helper function
 const validateTicketData = (ticket) => {
@@ -140,7 +152,7 @@ function Checkout() {
   };
 
   const calculateDiscount = (price) => {
-    return STANDARD_PRICE - price;
+    return BASE_FARE - price;
   };
 
   const normalizeAgeGroup = (ageGroup) => {
@@ -184,11 +196,13 @@ function Checkout() {
       setIsGenerating(true);
       setError(null);
 
-      const generatedTickets = [];
+      const issuedByIndex = [];
       const processedTicketNumbers = new Set(); // Track processed ticket numbers
 
-      for (let i = 0; i < tickets.length; i++) {
-        const ticket = tickets[i];
+      // Issue specific seats first so automatic assignments cannot take them.
+      const issuanceOrder = tickets.map((ticket, index) => ({ ticket, index }));
+      issuanceOrder.sort((a, b) => Number(Boolean(a.ticket.auto_assign_seat)) - Number(Boolean(b.ticket.auto_assign_seat)));
+      for (const { ticket, index: i } of issuanceOrder) {
 
         // Skip if we've already processed this ticket number
         if (processedTicketNumbers.has(ticket.ticket_number)) {
@@ -209,15 +223,20 @@ function Checkout() {
           passenger_id: parseInt(ticket.passenger.id),
           ticket_number: ticket.ticket_number || `TICKET-${Date.now()}-${i}`,
           seat_number: ticket.seat_number || '',
+          auto_assign_seat: Boolean(ticket.auto_assign_seat),
           age_group: normalizeAgeGroup(ticket.age_group || 'adult'),
-          price: parseFloat(ticket.price || STANDARD_PRICE),
-          discount: parseFloat(calculateDiscount(ticket.price || STANDARD_PRICE).toFixed(2)),
+          // A zero fare for infants must survive the fallback.
+          // (The server now sets the fare from age_group anyway.)
+          price: parseFloat(ticket.price ?? BASE_FARE),
+          discount: parseFloat(calculateDiscount(ticket.price ?? BASE_FARE).toFixed(2)),
           baggage_ticket: Boolean(baggageTickets[i]),
-          baggage_weight: baggageTickets[i] ? parseFloat(baggageWeights[i].toFixed(2)) : null,
           payment_method: paymentMethod,
           payment_reference: paymentMethod !== 'CASH' ? referenceNumber : null,
           cash_amount: paymentMethod === 'CASH' ? parseFloat(cashAmount) : null
         };
+        if (transformedTicket.baggage_ticket) {
+          transformedTicket.baggage_weight = parseFloat(baggageWeights[i].toFixed(2));
+        }
 
         try {
           console.log('Sending ticket data:', transformedTicket);  // Add this debug line
@@ -228,7 +247,7 @@ function Checkout() {
             },
           });
           console.log('Ticket Posted Successfully:', response.data);
-          generatedTickets.push(response.data);
+          issuedByIndex[i] = response.data;
           processedTicketNumbers.add(ticket.ticket_number); // Mark as processed
         } catch (err) {
           // If it's a duplicate error, skip this ticket
@@ -245,6 +264,7 @@ function Checkout() {
         }
       }
 
+      const generatedTickets = issuedByIndex.filter(Boolean);
       if (generatedTickets.length > 0) {
         // Clear tickets from localStorage only after successful generation
         localStorage.removeItem('tickets');
@@ -269,424 +289,294 @@ function Checkout() {
     return isGenerating || tickets.length === 0;
   };
 
-  const getPaymentMethodIcon = (method) => {
-    switch(method) {
-      case 'GCASH':
-        return <i className="fas fa-mobile-alt" style={{ color: THEME.primary }}></i>;
-      case 'MAYA':
-        return <i className="fas fa-credit-card" style={{ color: THEME.danger }}></i>;
-      default:
-        return <i className="fas fa-money-bill-wave" style={{ color: THEME.success }}></i>;
-    }
-  };
-
-  // Format currency values to always show 2 decimal places
-  const formatCurrency = (value) => {
-    return Number(parseFloat(value || 0).toFixed(2));
-  };
+  // ---- Display values (presentation only; totals logic above is unchanged) ----
+  const ticketTotal = tickets.reduce((sum, ticket) => sum + parseFloat(ticket.price || 0), 0);
+  const baggageTotal = baggageFees.reduce((sum, fee) => sum + fee, 0);
+  const trip = tickets[0]?.trip;
+  const methodLabel = paymentMethod === 'GCASH' ? 'GCash' : 'Maya';
+  const cashValue = parseFloat(cashAmount);
+  const hasCash = cashAmount !== '' && !Number.isNaN(cashValue);
+  const change = hasCash ? cashValue - totalAmount : 0;
+  const changeTone = !hasCash ? '' : change >= 0 ? ' is-ok' : ' is-bad';
+  const ticketWord = tickets.length === 1 ? 'ticket' : 'tickets';
 
   return (
-    <div style={{ background: THEME.light, minHeight: '100vh' }}>
-      <Navbar />
-      <div className="container mt-5">
-        <div className="row">
-          <div className="col-12 mb-4">
-            <div className="d-flex align-items-center">
-              <i className="fas fa-ship fa-2x me-3" style={{ color: THEME.primary }}></i>
-              <h2 style={{ color: THEME.secondary, fontWeight: 600 }}>KCQ Express Ferry Checkout</h2>
+    <div className="checkout-layout">
+      <div className="checkout-main">
+        {error && (
+          <div className="kcq-alert tone-bad" role="alert">
+            <LuAlertCircle size={16} strokeWidth={1.75} aria-hidden="true" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        <section className="kcq-card" aria-labelledby="checkout-summary-title">
+          <div className="kcq-card-head">
+            <div className="kcq-card-head-text">
+              <h2 id="checkout-summary-title" className="kcq-card-title">
+                Ticket summary{trip ? ` · ${trip.origin} → ${trip.destination}` : ''}
+              </h2>
+              <p className="kcq-card-sub">
+                {trip
+                  ? `Trip #${trip.id} · ${formatDateTime(trip.departure_time)}${trip.ferry_boat?.slug ? ` · ${trip.ferry_boat.slug}` : ''}`
+                  : 'Check fares and baggage before taking payment.'}
+              </p>
             </div>
+            <Link to="/issue-ticket" className="btn btn-ghost btn-sm">
+              <LuArrowLeft size={14} strokeWidth={1.75} aria-hidden="true" />
+              Back to review
+            </Link>
           </div>
 
-          <div className="col-lg-8">
-            <div className="card mb-4" style={{ 
-              borderRadius: "12px", 
-              boxShadow: "0 6px 12px rgba(0,0,0,0.08)", 
-              border: `1px solid ${THEME.primary}30`,
-              overflow: "hidden"
-            }}>
-              <div style={{ 
-                background: `linear-gradient(135deg, ${THEME.primary}, ${THEME.secondary})`,
-                padding: "16px 20px"
-              }}>
-                <div className="d-flex align-items-center">
-                  <i className="fas fa-clipboard-list text-white me-2"></i>
-                  <h4 className="mb-0 text-white fw-bold">Ticket Details</h4>
-                </div>
-              </div>
-              <div className="card-body">
-                {error && (
-                  <div className="alert alert-danger d-flex align-items-center" role="alert">
-                    <i className="fas fa-exclamation-triangle me-2"></i>
-                    <div>{error}</div>
-                  </div>
-                )}
-
-                <div className="table-responsive">
-                  <table className="table table-hover">
-                    <thead style={{ background: THEME.accent }}>
-                      <tr>
-                        <th>Passenger</th>
-                        <th>Trip</th>
-                        <th>Seat</th>
-                        <th>Age Group</th>
-                        <th>Amount</th>
-                        <th>Baggage</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {tickets.map((ticket, index) => (
-                        <tr key={index}>
-                          <td>
-                            <div className="d-flex flex-column">
-                              <span className="fw-bold">{ticket.passenger?.name || 'N/A'}</span>
-                              <small className="text-muted">{ticket.passenger?.email || 'N/A'}</small>
-                            </div>
-                          </td>
-                          <td>
-                            <div className="d-flex flex-column">
-                              <span>{ticket.trip?.origin || 'N/A'} → {ticket.trip?.destination || 'N/A'}</span>
-                              <small style={{ color: THEME.secondary }}>Ticket: {ticket.ticket_number || `TICKET-${index}`}</small>
-                            </div>
-                          </td>
-                          <td>{ticket.seat_number || 'N/A'}</td>
-                          <td>
-                            <span className="badge" style={{ 
-                              background: THEME.accent, 
-                              color: THEME.secondary,
-                              padding: "6px 8px"
-                            }}>
-                              {ticket.passenger?.type || 'adult'}
+          {tickets.length > 0 ? (
+            <div className="kcq-table-wrap">
+              <table className="kcq-table checkout-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Passenger</th>
+                    <th scope="col">Trip</th>
+                    <th scope="col">Seat</th>
+                    <th scope="col">Type</th>
+                    <th scope="col">Baggage</th>
+                    <th scope="col" className="kcq-num">Amount</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {tickets.map((ticket, index) => {
+                    const price = ticket.price ?? BASE_FARE;
+                    const discount = calculateDiscount(price);
+                    const name = ticket.passenger?.name || 'N/A';
+                    const weight = baggageWeights[index];
+                    const excess = Number((weight - FREE_BAGGAGE_LIMIT).toFixed(2));
+                    return (
+                      <tr key={index}>
+                        <td>
+                          <div className="checkout-cell-stack">
+                            <span className="kcq-strong">{name}</span>
+                            <span className="checkout-cell-sub">{ticket.passenger?.email || 'N/A'}</span>
+                          </div>
+                        </td>
+                        <td>
+                          <div className="checkout-cell-stack">
+                            <span className="checkout-route">
+                              {ticket.trip?.origin || 'N/A'} → {ticket.trip?.destination || 'N/A'}
                             </span>
-                          </td>
-                          <td>
-                            <div className="d-flex flex-column">
-                              <span className="fw-semibold">PHP {ticket.price || STANDARD_PRICE}</span>
-                              <small style={{ color: THEME.success }}>
-                                Discount: PHP {calculateDiscount(ticket.price || STANDARD_PRICE)}
-                              </small>
-                            </div>
-                          </td>
-                          <td>
-                            <div className="form-check form-switch">
-                              <input
-                                className="form-check-input"
-                                type="checkbox"
-                                role="switch"
-                                style={{ borderColor: THEME.primary }}
-                                checked={baggageTickets[index] || false}
-                                onChange={() => handleBaggageTicketChange(index)}
+                            <span className="checkout-cell-sub">
+                              Ticket {ticket.ticket_number || `TICKET-${index}`}
+                            </span>
+                          </div>
+                        </td>
+                          <td className="kcq-tnum">{ticket.auto_assign_seat ? 'Anywhere' : ticket.seat_number || 'N/A'}</td>
+                        <td>
+                          <span className="kcq-badge kcq-badge-outline">{capitalize(ticket.passenger?.type || 'adult')}</span>
+                        </td>
+                        <td>
+                          <div className="checkout-bag">
+                            <label className="checkout-bag-toggle">
+                              <span className="kcq-switch">
+                                <input
+                                  type="checkbox"
+                                  role="switch"
+                                  checked={baggageTickets[index] || false}
+                                  onChange={() => handleBaggageTicketChange(index)}
+                                  aria-label={`Baggage ticket for ${name}`}
+                                />
+                                <span aria-hidden="true" />
+                              </span>
+                              <LuLuggage
+                                size={16}
+                                strokeWidth={1.75}
+                                className={`checkout-bag-icon${baggageTickets[index] ? ' is-on' : ''}`}
+                                aria-hidden="true"
                               />
-                              <label className="form-check-label" onClick={() => handleBaggageTicketChange(index)}>
-                                <i className="fas fa-suitcase ms-2" style={{ 
-                                  color: baggageTickets[index] ? THEME.primary : '#c0c0c0'
-                                }}></i>
-                              </label>
-                            </div>
+                              <span className="checkout-bag-text">{baggageTickets[index] ? 'Baggage' : 'No baggage'}</span>
+                            </label>
                             {baggageTickets[index] && (
-                              <div className="mt-2">
-                                <div className="input-group input-group-sm">
-                                  <input 
-                                    type="number" 
-                                    className="form-control form-control-sm" 
-                                    placeholder="Weight in kg"
+                              <div className="checkout-bag-detail">
+                                <div className="checkout-kg">
+                                  <input
+                                    type="number"
+                                    className="kcq-input"
+                                    placeholder="0.0"
                                     value={baggageWeights[index]}
                                     onChange={(e) => handleBaggageWeightChange(index, e.target.value)}
                                     min="0"
                                     step="0.1"
+                                    inputMode="decimal"
+                                    aria-label={`Baggage weight in kg for ${name}`}
                                   />
-                                  <span className="input-group-text">kg</span>
+                                  <span className="checkout-kg-unit" aria-hidden="true">kg</span>
                                 </div>
-                                <small className="d-block mt-1">
-                                  {baggageWeights[index] <= FREE_BAGGAGE_LIMIT ? (
-                                    <span className="text-success">Within free allowance</span>
-                                  ) : (
-                                    <span className="text-danger">
-                                      Excess: {(baggageWeights[index] - FREE_BAGGAGE_LIMIT).toFixed(2)}kg
-                                    </span>
-                                  )}
-                                </small>
+                                {weight <= FREE_BAGGAGE_LIMIT ? (
+                                  <span className="checkout-bag-hint is-ok">
+                                    <LuCheckCircle2 size={14} strokeWidth={1.75} aria-hidden="true" />
+                                    Within {FREE_BAGGAGE_LIMIT} kg free allowance
+                                  </span>
+                                ) : (
+                                  <span className="checkout-bag-hint is-warn">
+                                    <LuAlertTriangle size={14} strokeWidth={1.75} aria-hidden="true" />
+                                    Excess {excess} kg · {peso(baggageFees[index])}
+                                  </span>
+                                )}
                               </div>
                             )}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                    <tfoot style={{ background: THEME.accent }}>
-                      <tr>
-                        <td colSpan="4" className="text-end fw-bold">Ticket Total:</td>
-                        <td colSpan="2" className="fw-bold">PHP {tickets.reduce((sum, ticket) => sum + parseFloat(ticket.price || 0), 0).toFixed(2)}</td>
+                          </div>
+                        </td>
+                        <td className="kcq-num">
+                          <div className="checkout-amount">
+                            <span className="kcq-strong">{peso(price)}</span>
+                            <span className={`checkout-cell-sub${discount > 0 ? ' is-discount' : ''}`}>
+                              {discount > 0 ? `Discount ${peso(discount)}` : 'No discount'}
+                            </span>
+                          </div>
+                        </td>
                       </tr>
-                      {baggageFees.some(fee => fee > 0) && (
-                        <tr>
-                          <td colSpan="4" className="text-end fw-bold">Baggage Fees:</td>
-                          <td colSpan="2" className="fw-bold text-danger">PHP {baggageFees.reduce((sum, fee) => sum + fee, 0).toFixed(2)}</td>
-                        </tr>
-                      )}
-                      <tr>
-                        <td colSpan="4" className="text-end fw-bold">Grand Total:</td>
-                        <td colSpan="2" className="fw-bold" style={{ color: THEME.primary }}>PHP {totalAmount.toFixed(2)}</td>
-                      </tr>
-                    </tfoot>
-                  </table>
-                </div>
-              </div>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
+          ) : (
+            <EmptyState
+              icon={LuTicket}
+              title="No tickets to check out"
+              text="Add a ticket in Issue Ticket, then proceed to checkout."
+              action={
+                <Link to="/issue-ticket" className="btn btn-outline btn-sm">
+                  Go to Issue Ticket
+                </Link>
+              }
+            />
+          )}
+        </section>
+
+        <section className="kcq-card kcq-card-pad checkout-card" aria-labelledby="checkout-payment-title">
+          <div className="checkout-card-intro">
+            <h2 id="checkout-payment-title" className="kcq-card-title">Payment method</h2>
+            <p className="kcq-card-sub">Choose how the passenger is paying.</p>
           </div>
 
-          <div className="col-lg-4">
-            <div className="card mb-4" style={{ 
-              borderRadius: "12px", 
-              boxShadow: "0 6px 12px rgba(0,0,0,0.08)",
-              border: `1px solid ${THEME.primary}30`,
-              overflow: "hidden"
-            }}>
-              <div style={{ 
-                background: `linear-gradient(135deg, ${THEME.primary}, ${THEME.secondary})`,
-                padding: "16px 20px"
-              }}>
-                <div className="d-flex align-items-center">
-                  <i className="fas fa-credit-card text-white me-2"></i>
-                  <h4 className="mb-0 text-white fw-bold">Payment Method</h4>
+          <div className="checkout-methods" role="radiogroup" aria-labelledby="checkout-payment-title">
+            {PAYMENT_METHODS.map((method) => {
+              const selected = paymentMethod === method.value;
+              const StateIcon = selected ? LuCheckCircle2 : LuCircle;
+              return (
+                <label key={method.value} htmlFor={method.id} className={`checkout-method${selected ? ' is-selected' : ''}`}>
+                  <input
+                    className="checkout-method-radio"
+                    type="radio"
+                    name="paymentMethod"
+                    id={method.id}
+                    value={method.value}
+                    checked={selected}
+                    onChange={() => setPaymentMethod(method.value)}
+                  />
+                  <span className="checkout-method-logo" aria-hidden="true">
+                    {method.logo ? (
+                      <img src={method.logo} alt="" />
+                    ) : (
+                      <LuBanknote size={20} strokeWidth={1.75} />
+                    )}
+                  </span>
+                  <span className="checkout-method-text">
+                    <span className="checkout-method-label">{method.label}</span>
+                    <span className="checkout-method-sub">{method.sub}</span>
+                  </span>
+                  <StateIcon size={18} strokeWidth={1.75} className="checkout-method-check" aria-hidden="true" />
+                </label>
+              );
+            })}
+          </div>
+
+          {paymentMethod === 'CASH' ? (
+            <div className="checkout-cash">
+              <div className="kcq-field">
+                <label htmlFor="cashAmount" className="kcq-field-label">Amount received</label>
+                <div className="checkout-peso">
+                  <span className="checkout-peso-sign" aria-hidden="true">₱</span>
+                  <input
+                    type="number"
+                    className="kcq-input"
+                    id="cashAmount"
+                    value={cashAmount}
+                    onChange={(e) => setCashAmount(e.target.value)}
+                    min={totalAmount}
+                    inputMode="decimal"
+                    required
+                  />
                 </div>
               </div>
-              <div className="card-body">
-                <div className="payment-options mb-4">
-                  <div 
-                    className={`payment-option mb-3 p-3 d-flex align-items-center ${paymentMethod === 'CASH' ? 'active' : ''}`}
-                    style={{ 
-                      borderRadius: "12px", 
-                      background: paymentMethod === 'CASH' ? `${THEME.accent}` : '#f8f9fa',
-                      border: `1px solid ${paymentMethod === 'CASH' ? THEME.primary : '#e9ecef'}`,
-                      cursor: 'pointer',
-                      transition: 'all 0.2s ease'
-                    }}
-                    onClick={() => setPaymentMethod('CASH')}
-                  >
-                    <div className="payment-radio me-3">
-                      <div className="form-check">
-                        <input
-                          className="form-check-input"
-                          type="radio"
-                          name="paymentMethod"
-                          id="cashOption"
-                          value="CASH"
-                          checked={paymentMethod === 'CASH'}
-                          onChange={() => setPaymentMethod('CASH')}
-                          style={{ 
-                            borderColor: THEME.primary,
-                            width: '20px',
-                            height: '20px'
-                          }}
-                        />
-                      </div>
-                    </div>
-                    <div className="payment-icon me-3 d-flex justify-content-center align-items-center" 
-                      style={{ 
-                        width: '40px', 
-                        height: '40px', 
-                        borderRadius: '10px',
-                        background: paymentMethod === 'CASH' ? THEME.primary : '#e9ecef',
-                        color: paymentMethod === 'CASH' ? 'white' : THEME.success
-                      }}
-                    >
-                      <i className="fas fa-money-bill-wave"></i>
-                    </div>
-                    <div className="payment-text">
-                      <h6 className="mb-0 fw-bold">Cash</h6>
-                      <small className="text-muted">Pay with cash on checkout</small>
-                    </div>
-                  </div>
-                  
-                  <div 
-                    className={`payment-option mb-3 p-3 d-flex align-items-center ${paymentMethod === 'GCASH' ? 'active' : ''}`}
-                    style={{ 
-                      borderRadius: "12px", 
-                      background: paymentMethod === 'GCASH' ? `${THEME.accent}` : '#f8f9fa',
-                      border: `1px solid ${paymentMethod === 'GCASH' ? THEME.primary : '#e9ecef'}`,
-                      cursor: 'pointer',
-                      transition: 'all 0.2s ease'
-                    }}
-                    onClick={() => setPaymentMethod('GCASH')}
-                  >
-                    <div className="payment-radio me-3">
-                      <div className="form-check">
-                        <input
-                          className="form-check-input"
-                          type="radio"
-                          name="paymentMethod"
-                          id="gcashOption"
-                          value="GCASH"
-                          checked={paymentMethod === 'GCASH'}
-                          onChange={() => setPaymentMethod('GCASH')}
-                          style={{ 
-                            borderColor: THEME.primary,
-                            width: '20px',
-                            height: '20px'
-                          }}
-                        />
-                      </div>
-                    </div>
-                    <div className="payment-icon me-3 d-flex justify-content-center align-items-center" 
-                      style={{ 
-                        width: '40px', 
-                        height: '40px', 
-                        borderRadius: '10px',
-                        background: paymentMethod === 'GCASH' ? '#0074de' : '#e9ecef',
-                        color: 'white'
-                      }}
-                    >
-                      <i className="fas fa-mobile-alt"></i>
-                    </div>
-                    <div className="payment-text">
-                      <h6 className="mb-0 fw-bold">GCash</h6>
-                      <small className="text-muted">Pay with GCash e-wallet</small>
-                    </div>
-                  </div>
-                  
-                  <div 
-                    className={`payment-option mb-3 p-3 d-flex align-items-center ${paymentMethod === 'MAYA' ? 'active' : ''}`}
-                    style={{ 
-                      borderRadius: "12px", 
-                      background: paymentMethod === 'MAYA' ? `${THEME.accent}` : '#f8f9fa',
-                      border: `1px solid ${paymentMethod === 'MAYA' ? THEME.primary : '#e9ecef'}`,
-                      cursor: 'pointer',
-                      transition: 'all 0.2s ease'
-                    }}
-                    onClick={() => setPaymentMethod('MAYA')}
-                  >
-                    <div className="payment-radio me-3">
-                      <div className="form-check">
-                        <input
-                          className="form-check-input"
-                          type="radio"
-                          name="paymentMethod"
-                          id="mayaOption"
-                          value="MAYA"
-                          checked={paymentMethod === 'MAYA'}
-                          onChange={() => setPaymentMethod('MAYA')}
-                          style={{ 
-                            borderColor: THEME.primary,
-                            width: '20px',
-                            height: '20px'
-                          }}
-                        />
-                      </div>
-                    </div>
-                    <div className="payment-icon me-3 d-flex justify-content-center align-items-center" 
-                      style={{ 
-                        width: '40px', 
-                        height: '40px', 
-                        borderRadius: '10px',
-                        background: paymentMethod === 'MAYA' ? '#5cc16c' : '#e9ecef',
-                        color: 'white'
-                      }}
-                    >
-                      <i className="fas fa-credit-card"></i>
-                    </div>
-                    <div className="payment-text">
-                      <h6 className="mb-0 fw-bold">Maya</h6>
-                      <small className="text-muted">Pay with Maya payment app</small>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="payment-details p-4" style={{ 
-                  background: '#f8f9fa', 
-                  borderRadius: "12px",
-                  border: `1px solid #e9ecef` 
-                }}>
-                  {paymentMethod === 'CASH' ? (
-                    <div className="mb-3">
-                      <label htmlFor="cashAmount" className="form-label fw-bold" style={{ color: THEME.secondary }}>
-                        <i className="fas fa-money-bill-wave me-2" style={{ color: THEME.success }}></i>
-                        Cash Amount
-                      </label>
-                      <div className="input-group">
-                        <span className="input-group-text" style={{ background: THEME.secondary, color: 'white' }}>PHP</span>
-                        <input
-                          type="number"
-                          className="form-control"
-                          id="cashAmount"
-                          value={cashAmount}
-                          onChange={(e) => setCashAmount(e.target.value)}
-                          min={totalAmount}
-                          required
-                          style={{ borderColor: THEME.primary }}
-                        />
-                      </div>
-                      {parseFloat(cashAmount) >= totalAmount && (
-                        <div className="mt-2 alert alert-success py-2 d-flex align-items-center">
-                          <i className="fas fa-check-circle me-2"></i>
-                          <small>Change: PHP {(parseFloat(cashAmount) - totalAmount).toFixed(2)}</small>
-                        </div>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="mb-3">
-                      <label htmlFor="referenceNumber" className="form-label fw-bold" style={{ color: THEME.secondary }}>
-                        <i className={`fas ${paymentMethod === 'GCASH' ? 'fa-mobile-alt' : 'fa-credit-card'} me-2`} 
-                           style={{ color: paymentMethod === 'GCASH' ? THEME.primary : THEME.danger }}></i>
-                        Reference Number ({paymentMethod === 'GCASH' ? 'GCash' : 'Maya'})
-                      </label>
-                      <div className="input-group">
-                        <span className="input-group-text" style={{ 
-                          background: paymentMethod === 'GCASH' ? THEME.primary : THEME.danger, 
-                          color: 'white' 
-                        }}>
-                          <i className={`fas ${paymentMethod === 'GCASH' ? 'fa-mobile-alt' : 'fa-credit-card'}`}></i>
-                        </span>
-                        <input
-                          type="text"
-                          className="form-control"
-                          id="referenceNumber"
-                          value={referenceNumber}
-                          onChange={(e) => setReferenceNumber(e.target.value)}
-                          placeholder="Enter reference number"
-                          required
-                          style={{ borderColor: paymentMethod === 'GCASH' ? THEME.primary : THEME.danger }}
-                        />
-                      </div>
-                      <div className="mt-2 d-flex align-items-start text-muted">
-                        <i className="fas fa-info-circle me-2 mt-1"></i>
-                        <small>
-                          Please enter the reference number from your {paymentMethod === 'GCASH' ? 'GCash' : 'Maya'} payment receipt.
-                        </small>
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                <button
-                  type="button"
-                  className="btn w-100 mt-4 py-3"
-                  onClick={handleGenerateTicket}
-                  disabled={isGenerateButtonDisabled()}
-                  style={{ 
-                    background: `linear-gradient(135deg, ${THEME.primary}, ${THEME.secondary})`,
-                    color: 'white',
-                    borderRadius: '8px',
-                    fontWeight: '600',
-                    transition: 'all 0.3s ease',
-                    opacity: isGenerateButtonDisabled() ? 0.7 : 1
-                  }}
-                >
-                  {isGenerating ? (
-                    <>
-                      <span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
-                      Generating Tickets...
-                    </>
-                  ) : (
-                    <>
-                      <i className="fas fa-ship me-2"></i>
-                      Generate Tickets
-                    </>
-                  )}
-                </button>
+              <div className={`checkout-change${changeTone}`} aria-live="polite">
+                <span className="checkout-change-caption">{hasCash && change < 0 ? 'Short by' : 'Change'}</span>
+                <span className="checkout-change-value">{hasCash ? peso(Math.abs(change)) : '—'}</span>
               </div>
             </div>
-          </div>
-        </div>
+          ) : (
+            <div className="kcq-field">
+              <label htmlFor="referenceNumber" className="kcq-field-label">
+                {methodLabel} reference number <span className="checkout-required" aria-hidden="true">*</span>
+              </label>
+              <input
+                type="text"
+                className="kcq-input"
+                id="referenceNumber"
+                value={referenceNumber}
+                onChange={(e) => setReferenceNumber(e.target.value)}
+                placeholder="Enter reference number"
+                required
+              />
+              <p className="kcq-help">
+                Enter the reference number from the {methodLabel} payment receipt.
+              </p>
+            </div>
+          )}
+        </section>
       </div>
+
+      <aside className="checkout-aside" aria-label="Totals">
+        <section className="kcq-card" aria-labelledby="checkout-totals-title">
+          <div className="kcq-card-head">
+            <h2 id="checkout-totals-title" className="kcq-card-title">Totals</h2>
+            <span className="checkout-count">{tickets.length} {ticketWord}</span>
+          </div>
+          <dl className="checkout-totals">
+            <div className="checkout-totals-row">
+              <dt>Ticket total</dt>
+              <dd>{peso(ticketTotal)}</dd>
+            </div>
+            <div className="checkout-totals-row">
+              <dt>Baggage fees</dt>
+              <dd>{peso(baggageTotal)}</dd>
+            </div>
+            <div className="checkout-totals-row is-grand">
+              <dt>Grand total</dt>
+              <dd>{peso(totalAmount)}</dd>
+            </div>
+          </dl>
+          <div className="checkout-totals-foot">
+            <button
+              type="button"
+              className="btn btn-primary checkout-generate"
+              onClick={handleGenerateTicket}
+              disabled={isGenerateButtonDisabled()}
+              aria-busy={isGenerating}
+            >
+              {isGenerating ? (
+                <>
+                  <LuLoader2 size={16} strokeWidth={1.75} className="kcq-spinner" aria-hidden="true" />
+                  Generating {ticketWord}…
+                </>
+              ) : (
+                <>
+                  <LuPrinter size={16} strokeWidth={1.75} aria-hidden="true" />
+                  Generate {ticketWord}
+                </>
+              )}
+            </button>
+            <p className="kcq-help checkout-print-note">Tickets print on the receipt printer.</p>
+          </div>
+        </section>
+      </aside>
     </div>
   );
 }

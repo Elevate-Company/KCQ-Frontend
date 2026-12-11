@@ -1,7 +1,10 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { LuArrowLeft } from 'react-icons/lu';
+// Shared auth layout (.auth-*) lives in login.css.
+import '../../css/auth/login.css';
 import '../../css/auth/forgotpassword.css';
-import logo from '../../assets/Logo1.png'; // Import the image
+import logo from '../../assets/Logo1.png';
 
 function ForgotPassword() {
     const [email, setEmail] = useState('');
@@ -13,36 +16,43 @@ function ForgotPassword() {
     };
 
     return (
-        <div className="d-flex justify-content-center align-items-center vh-100 bg-light">
-            <div className="card shadow p-4" style={{ maxWidth: '400px', width: '100%' }}>
-                {/* Add the image above the Forgot Password text */}
-                <img src={logo} alt="Logo" className="forgotboat mb-4" />
-                <h3 className="text-center mb-4">Forgot Password</h3>
-                <form onSubmit={handleSubmit}>
-                    <div className="mb-3">
-                        <label htmlFor="email" className="form-label">
+        <div className="auth-page">
+            <div className="auth-card">
+                <img src={logo} alt="KCQ Express" className="auth-logo" />
+                <div className="auth-intro">
+                    <h1 className="auth-title">Forgot password</h1>
+                    <p className="auth-sub">
+                        Enter the email on your employee account and we’ll send you a link to reset your password.
+                    </p>
+                </div>
+                <form className="auth-form" onSubmit={handleSubmit}>
+                    <div className="kcq-field">
+                        <label htmlFor="email" className="kcq-field-label">
                             Email
                         </label>
                         <input
                             type="email"
-                            className="form-control"
+                            className="kcq-input"
                             id="email"
                             placeholder="Enter your email"
+                            autoComplete="email"
                             value={email}
                             onChange={(e) => setEmail(e.target.value)}
                             required
                         />
                     </div>
-                    <button type="submit" className="send-link w-100 mb-3">
-                        Send Reset Link
+                    <button type="submit" className="btn btn-primary">
+                        Send reset link
+                    </button>
+                    <button
+                        type="button"
+                        className="btn btn-ghost"
+                        onClick={() => navigate('/login')}
+                    >
+                        <LuArrowLeft size={16} strokeWidth={1.75} aria-hidden="true" />
+                        Back to login
                     </button>
                 </form>
-                <button
-                    className="btn w-100"
-                    onClick={() => navigate('/login')}
-                >
-                    &lt; Back to Login
-                </button>
             </div>
         </div>
     );

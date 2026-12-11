@@ -1,317 +1,380 @@
-import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import '../../css/navbar/navbar.css';
-import profileImage from '../../assets/avatar.png';
-import menuImage from '../../assets/menu.png';
-import logo from '../../assets/Logo1.png';
-import { FaUser, FaCog, FaSignOutAlt, FaBell } from 'react-icons/fa';
+import React, { useState, useEffect, useCallback } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import axios from 'axios';
-import { Modal, Button } from 'react-bootstrap';
+import { Modal } from 'react-bootstrap';
 import { toast } from 'react-toastify';
+import {
+  LuPanelLeftClose,
+  LuPanelLeftOpen,
+  LuChevronRight,
+  LuChevronDown,
+  LuBell,
+  LuBellOff,
+  LuCalendarClock,
+  LuTicket,
+  LuUser,
+  LuSettings,
+  LuLogOut,
+} from 'react-icons/lu';
+import '../../css/navbar/navbar.css';
+import { API_BASE_URL } from '../../config';
+import { initials } from '../../utils/format';
+import useBookingNotifications from './useBookingNotifications';
 
-function Navbar() {
-  const [showProfileMenu, setShowProfileMenu] = useState(false);
-  const [showNotifications, setShowNotifications] = useState(false);
-  const [notifications, setNotifications] = useState([]);
-  const [notificationCount, setNotificationCount] = useState(0);
-  const [username, setUsername] = useState('');
+/*
+ * Top bar of the app shell (rendered once by core/components.js, not by each page).
+ * Shows breadcrumb + page title for the current route, the notifications bell and the
+ * account menu. The bell combines local schedule updates and confirmed online bookings.
+ */
+
+// pathname prefix → [breadcrumb, page title]
+const ROUTE_META = [
+  ['/dashboard', ['Operations'], 'Dashboard'],
+  ['/issue-ticket', ['Operations'], 'Issue Ticket'],
+  ['/checkout', ['Operations', 'Issue Ticket'], 'Checkout'],
+  ['/ticket-details', ['Trips & Tickets', 'Manage Tickets'], 'Ticket details'],
+  ['/ticket', ['Operations', 'Issue Ticket'], 'Print ticket'],
+  ['/scanner', ['Operations'], 'Ticket Scanner'],
+  ['/manage-trips', ['Trips & Tickets'], 'Manage Trips'],
+  ['/trip-details', ['Trips & Tickets', 'Manage Trips'], 'Trip details'],
+  ['/addtrip', ['Trips & Tickets', 'Manage Trips'], 'Add trip'],
+  ['/manage-tickets', ['Trips & Tickets'], 'Manage Tickets'],
+  ['/passenger-info', ['People', 'Passengers'], 'Passenger profile'],
+  ['/add-passenger', ['People', 'Passengers'], 'Add passenger'],
+  ['/passenger', ['People'], 'Passengers'],
+  ['/reports', ['Insights'], 'Reports'],
+  ['/logs', ['Insights'], 'Activity Logs'],
+  ['/settings', ['Account'], 'Settings'],
+  ['/profile', ['Account'], 'My Profile'],
+  ['/need-help', ['Support'], 'Need Help'],
+];
+
+const CRUMB_LINKS = {
+  'Issue Ticket': '/issue-ticket',
+  'Manage Trips': '/manage-trips',
+  'Manage Tickets': '/manage-tickets',
+  Passengers: '/passenger',
+};
+
+function routeMeta(pathname) {
+  const hit = ROUTE_META.find(([prefix]) => pathname === prefix || pathname.startsWith(`${prefix}/`));
+  return hit ? { crumbs: hit[1], title: hit[2] } : { crumbs: [], title: 'KCQ Express' };
+}
+
+function formatNotificationTime(timestamp) {
+  const date = new Date(timestamp);
+  if (Number.isNaN(date.getTime())) return '';
+  const now = new Date();
+  if (date.toDateString() === now.toDateString()) {
+    return date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  }
+  if (date.getFullYear() === now.getFullYear()) {
+    return date.toLocaleDateString([], { month: 'short', day: 'numeric' });
+  }
+  return date.toLocaleDateString([], { year: 'numeric', month: 'short', day: 'numeric' });
+}
+
+function loadNotifications() {
+  try {
+    const saved = JSON.parse(localStorage.getItem('tripNotifications') || '[]');
+    return Array.isArray(saved) ? saved : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function saveNotifications(list) {
+  localStorage.setItem('tripNotifications', JSON.stringify(list));
+}
+
+function Navbar({ onToggleSidebar, sidebarCollapsed }) {
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const [openMenu, setOpenMenu] = useState(null); // 'notifications' | 'account' | null
+  const [scheduleNotifications, setNotifications] = useState(loadNotifications);
   const [userProfileImage, setUserProfileImage] = useState(null);
   const [showLogoutModal, setShowLogoutModal] = useState(false);
-  const navigate = useNavigate();
-  
-  const apiUrl = process.env.REACT_APP_API_BASE_URL || 'http://127.0.0.1:8000';
+
+  const firstName = localStorage.getItem('firstName') || '';
+  const lastName = localStorage.getItem('lastName') || '';
+  const username = localStorage.getItem('username') || '';
+  const displayName = `${firstName} ${lastName}`.trim() || username || 'Employee';
+
+  const token = localStorage.getItem('accessToken');
+  const { bookingNotifications, markBookingRead, dismissBookings } = useBookingNotifications(token);
+  const notifications = [...scheduleNotifications, ...bookingNotifications]
+    .sort((a, b) => Date.parse(b.timestamp || b.time) - Date.parse(a.timestamp || a.time));
+  const { crumbs, title } = routeMeta(pathname);
+  const unreadCount = notifications.filter((n) => !n.read).length;
 
   useEffect(() => {
-    const usernameID = localStorage.getItem('username');
-    setUsername(usernameID);
-    
-    // Fetch user profile image
     const fetchUserProfileImage = async () => {
       const token = localStorage.getItem('accessToken');
       if (!token) return;
-      
       try {
-        const response = await axios.get(`${apiUrl}/api/accounts/my-account/`, {
-          headers: {
-            'Authorization': `Token ${token}`,
-          }
+        const response = await axios.get(`${API_BASE_URL}/api/accounts/my-account/`, {
+          headers: { Authorization: `Token ${token}` },
         });
-        
         if (response.data && response.data.profile_image) {
-          setUserProfileImage(`${apiUrl}${response.data.profile_image}`);
+          setUserProfileImage(`${API_BASE_URL}${response.data.profile_image}`);
         }
       } catch (error) {
         console.error('Error fetching user profile image:', error);
       }
     };
-    
     fetchUserProfileImage();
+  }, []);
 
-    // Load notifications from localStorage
-    const savedNotifications = localStorage.getItem('tripNotifications');
-    if (savedNotifications) {
-      const parsedNotifications = JSON.parse(savedNotifications);
-      setNotifications(parsedNotifications);
-      // Count only unread notifications
-      setNotificationCount(parsedNotifications.filter(notification => !notification.read).length);
-    }
-
-    // Set up event listener for trip updates
+  // New notification whenever a trip schedule is edited (dispatched by trip-details.js).
+  useEffect(() => {
+    const handleTripUpdate = (event) => {
+      const { trip } = event.detail || {};
+      if (!trip) return;
+      const newNotification = {
+        id: Date.now(),
+        type: 'trip_update',
+        tripId: trip.id,
+        tripName: trip.name || `Trip #${trip.id}`,
+        message: `Trip schedule updated for ${trip.origin} to ${trip.destination}`,
+        timestamp: new Date().toISOString(),
+        read: false,
+      };
+      setNotifications((prev) => {
+        const updated = [newNotification, ...prev];
+        saveNotifications(updated);
+        return updated;
+      });
+      toast.info(`Trip schedule updated for ${trip.origin} to ${trip.destination}`);
+    };
     window.addEventListener('tripScheduleUpdated', handleTripUpdate);
-    
-    return () => {
-      window.removeEventListener('tripScheduleUpdated', handleTripUpdate);
+    return () => window.removeEventListener('tripScheduleUpdated', handleTripUpdate);
+  }, []);
+
+  // Close menus on route change and on Escape.
+  useEffect(() => {
+    setOpenMenu(null);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!openMenu) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape') setOpenMenu(null);
     };
-  }, [apiUrl]);
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [openMenu]);
 
-  // Create a formatted time string for notifications
-  const formatNotificationTime = (timestamp) => {
-    const date = new Date(timestamp);
-    const now = new Date();
-    
-    // If today, show only time
-    if (date.toDateString() === now.toDateString()) {
-      return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    }
-    
-    // If this year, show month and day
-    if (date.getFullYear() === now.getFullYear()) {
-      return date.toLocaleDateString([], { month: 'short', day: 'numeric' });
-    }
-    
-    // Otherwise show full date
-    return date.toLocaleDateString([], { year: 'numeric', month: 'short', day: 'numeric' });
-  };
-
-  // Handle trip schedule update events
-  const handleTripUpdate = (event) => {
-    const { trip } = event.detail;
-    
-    // Create a new notification
-    const newNotification = {
-      id: Date.now(),
-      type: 'trip_update',
-      tripId: trip.id,
-      tripName: trip.name || `Trip #${trip.id}`,
-      message: `Trip schedule updated for ${trip.origin} to ${trip.destination}`,
-      timestamp: new Date().toISOString(),
-      read: false,
-    };
-    
-    // Use functional updates to guarantee we're working with the latest state
-    setNotifications(prevNotifications => {
-      const updatedNotifications = [newNotification, ...prevNotifications];
-      
-      // Save to localStorage
-      localStorage.setItem('tripNotifications', JSON.stringify(updatedNotifications));
-      
-      return updatedNotifications;
-    });
-    
-    // Update notification count - also needs to be based on latest state
-    setNotificationCount(prevCount => prevCount + 1);
-    
-    // Show toast notification
-    toast.info(`Trip schedule updated for ${trip.origin} to ${trip.destination}`);
-  };
-
-  const toggleProfileMenu = () => {
-    setShowProfileMenu(!showProfileMenu);
-    if (showNotifications) setShowNotifications(false);
-  };
-
-  const toggleNotifications = (e) => {
-    e.stopPropagation(); // Prevent event bubbling
-    setShowNotifications(!showNotifications);
-    if (showProfileMenu) setShowProfileMenu(false);
-  };
+  const toggleMenu = useCallback((name) => {
+    setOpenMenu((current) => (current === name ? null : name));
+  }, []);
 
   const handleNotificationClick = (notification) => {
-    // Mark notification as read using functional update
-    setNotifications(prevNotifications => {
-      const updatedNotifications = prevNotifications.map(n => 
-        n.id === notification.id ? { ...n, read: true } : n
-      );
-      
-      // Save to localStorage
-      localStorage.setItem('tripNotifications', JSON.stringify(updatedNotifications));
-      
-      return updatedNotifications;
+    setOpenMenu(null);
+    if (notification.type === 'website_booking') {
+      markBookingRead(notification.reference);
+      navigate(`/manage-tickets?${new URLSearchParams({ search: notification.reference })}`);
+      return;
+    }
+
+    setNotifications((prev) => {
+      const updated = prev.map((n) => (n.id === notification.id ? { ...n, read: true } : n));
+      saveNotifications(updated);
+      return updated;
     });
-    
-    // Update notification count
-    setNotificationCount(prevCount => {
-      // If this notification was unread, decrement the count
-      return notification.read ? prevCount : prevCount - 1;
-    });
-    
-    // Navigate to trip details
     if (notification.type === 'trip_update' && notification.tripId) {
       navigate(`/trip-details/${notification.tripId}`);
     }
-    
-    // Close notification panel
-    setShowNotifications(false);
   };
 
-  const clearAllNotifications = (e) => {
-    // Prevent event from propagating to the notification container
-    if (e) e.stopPropagation();
-    
-    // Clear notifications
+  const clearAllNotifications = () => {
+    dismissBookings();
     setNotifications([]);
-    setNotificationCount(0);
-    
-    // Clear localStorage
-    localStorage.setItem('tripNotifications', JSON.stringify([]));
-    
-    // Close notification panel
-    setShowNotifications(false);
+    saveNotifications([]);
   };
 
-  const handleLogout = () => {
+  const askLogout = () => {
+    setOpenMenu(null);
     setShowLogoutModal(true);
   };
-  
+
   const confirmLogout = () => {
     localStorage.clear();
     toast.success('Logged out successfully!');
+    setShowLogoutModal(false);
     navigate('/login');
-    setShowLogoutModal(false);
-  };
-  
-  const cancelLogout = () => {
-    setShowLogoutModal(false);
-    toast.info('Logout cancelled');
   };
 
-  const handleProfileClick = () => {
-    navigate('/profile');
+  const cancelLogout = () => setShowLogoutModal(false);
+
+  const goTo = (path) => {
+    setOpenMenu(null);
+    navigate(path);
   };
 
-  const handleSettingsClick = () => {
-    navigate('/settings');
-  };
+  const avatar = (large) => (
+    <span className={`kcq-avatar${large ? ' is-lg' : ''}`} aria-hidden="true">
+      {userProfileImage ? (
+        <img src={userProfileImage} alt="" onError={() => setUserProfileImage(null)} />
+      ) : (
+        initials(displayName)
+      )}
+    </span>
+  );
+
+  const ToggleIcon = sidebarCollapsed ? LuPanelLeftOpen : LuPanelLeftClose;
 
   return (
-    <div className="navbar-card1">
-      <div className="logo-container">
-        <img src={logo} alt="KCQ Express" className="navbar-logo" />
+    <header className="kcq-topbar">
+      <button
+        type="button"
+        className="btn btn-ghost btn-icon btn-sm"
+        onClick={onToggleSidebar}
+        aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+      >
+        <ToggleIcon size={18} strokeWidth={1.75} />
+      </button>
+      <div className="kcq-topbar-divider" />
+
+      <div className="kcq-topbar-heading">
+        {crumbs.length > 0 && (
+          <nav aria-label="Breadcrumb" className="kcq-crumbs">
+            {crumbs.map((label, i) => (
+              <React.Fragment key={label}>
+                {CRUMB_LINKS[label] ? <Link to={CRUMB_LINKS[label]}>{label}</Link> : <span>{label}</span>}
+                {i < crumbs.length - 1 && <LuChevronRight size={12} aria-hidden="true" />}
+              </React.Fragment>
+            ))}
+          </nav>
+        )}
+        <h1 className="kcq-page-title">{title}</h1>
       </div>
-      <div className="notification-profile">
-        <div className="sidebar-toggle" onClick={(e) => {
-          // Dispatch a custom event that components.js will listen for
-          const toggleEvent = new CustomEvent('toggleSidebar', { detail: { source: 'navbar' } });
-          document.dispatchEvent(toggleEvent);
-          e.stopPropagation(); // Prevent event bubbling
-        }}>
-          <img src={menuImage} alt="Menu" className="menu-icon" />
-        </div>
-        <div className="notification-container" onClick={toggleNotifications}>
-          <div className="notification-icon-wrapper">
-            <FaBell className="notification-icon" />
-            {notificationCount > 0 && (
-              <span className="notification-badge">{notificationCount}</span>
-            )}
-          </div>
-          {showNotifications && (
-            <div className="notifications-menu">
-              <div className="notifications-header">
+
+      <div className="kcq-topbar-spacer" />
+
+      {openMenu && <div className="kcq-click-catcher" onClick={() => setOpenMenu(null)} aria-hidden="true" />}
+
+      <div className="kcq-topbar-actions">
+        <div className="kcq-bell" style={{ position: 'relative' }}>
+          <button
+            type="button"
+            className="btn btn-outline btn-icon"
+            onClick={() => toggleMenu('notifications')}
+            aria-label={unreadCount ? `Notifications, ${unreadCount} unread` : 'Notifications'}
+            aria-expanded={openMenu === 'notifications'}
+            style={openMenu === 'notifications' ? { background: 'var(--wash)' } : undefined}
+          >
+            <LuBell size={18} strokeWidth={1.75} />
+          </button>
+          {unreadCount > 0 && <span className="kcq-bell-count">{unreadCount}</span>}
+
+          {openMenu === 'notifications' && (
+            <div className="kcq-popover" role="dialog" aria-label="Notifications" style={{ width: 380, overflow: 'hidden' }}>
+              <div className="kcq-popover-head">
                 <span>Notifications</span>
                 {notifications.length > 0 && (
-                  <button className="clear-notifications" onClick={(e) => clearAllNotifications(e)}>
-                    Clear All
+                  <button type="button" className="btn btn-link" onClick={clearAllNotifications} style={{ fontSize: 'var(--fs-sm)' }}>
+                    Clear all
                   </button>
                 )}
               </div>
-              <div className="notifications-content">
-                {notifications.length > 0 ? (
-                  notifications.map((notification) => (
-                    <div 
-                      key={notification.id} 
-                      className={`notification-item ${notification.read ? 'read' : 'unread'}`}
-                      onClick={() => handleNotificationClick(notification)}
+              {notifications.length > 0 ? (
+                <div className="kcq-notif-list">
+                  {notifications.map((n) => (
+                    <button
+                      type="button"
+                      key={n.id}
+                      className={`kcq-notif${n.read ? '' : ' is-unread'}`}
+                      onClick={() => handleNotificationClick(n)}
                     >
-                      <div className="notification-icon">
-                        <FaBell />
-                      </div>
-                      <div className="notification-details">
-                        <p className="notification-message">{notification.message}</p>
-                        <p className="notification-time">
-                          {formatNotificationTime(notification.timestamp || notification.time)}
-                        </p>
-                      </div>
-                    </div>
-                  ))
-                ) : (
-                  <div className="notifications-empty">
-                    <span>No new notifications</span>
-                  </div>
-                )}
-              </div>
+                      <span className="kcq-icon-tile is-sm" aria-hidden="true">
+                        {n.type === 'website_booking'
+                          ? <LuTicket size={16} strokeWidth={1.75} />
+                          : <LuCalendarClock size={16} strokeWidth={1.75} />}
+                      </span>
+                      <span className="kcq-notif-body">
+                        <span className="kcq-notif-msg">{n.message}</span>
+                        <span className="kcq-notif-time">{formatNotificationTime(n.timestamp || n.time)}</span>
+                      </span>
+                      <span className="kcq-notif-dot" aria-hidden="true" />
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <div className="kcq-empty" style={{ padding: '32px 20px' }}>
+                  <span className="kcq-empty-icon" style={{ width: 40, height: 40 }}>
+                    <LuBellOff size={18} strokeWidth={1.75} />
+                  </span>
+                  <p className="kcq-empty-title">No new notifications</p>
+                  <p className="kcq-empty-text">Online bookings and trip schedule changes will appear here.</p>
+                </div>
+              )}
             </div>
           )}
         </div>
-        <div className="profile-avatar" onClick={toggleProfileMenu}>
-          <img 
-            src={userProfileImage || profileImage} 
-            alt="Profile" 
-            className="avatar"
-            onError={(e) => {
-              e.target.onerror = null;
-              e.target.src = profileImage;
-            }}
-          />
-        </div>
-        {showProfileMenu && (
-          <div className="profile-menu">
-            <div className="profile-menu-header">
-              <img 
-                src={userProfileImage || profileImage} 
-                alt="Profile" 
-                className="profile-menu-avatar"
-                onError={(e) => {
-                  e.target.onerror = null;
-                  e.target.src = profileImage;
-                }}
-              />
-              <div>
-                <span className="profile-menu-name">{username}</span>
-                <span className="profile-menu-role">Employee</span>
+
+        <div style={{ position: 'relative' }}>
+          <button
+            type="button"
+            className="kcq-account"
+            onClick={() => toggleMenu('account')}
+            aria-label="Account menu"
+            aria-haspopup="menu"
+            aria-expanded={openMenu === 'account'}
+          >
+            {avatar(false)}
+            <span className="kcq-account-text">
+              <span className="kcq-account-name">{displayName}</span>
+              <span className="kcq-account-role">Employee</span>
+            </span>
+            <LuChevronDown size={16} strokeWidth={1.75} style={{ color: 'var(--ink-muted)' }} aria-hidden="true" />
+          </button>
+
+          {openMenu === 'account' && (
+            <div className="kcq-popover kcq-menu" role="menu">
+              <div className="kcq-menu-head">
+                {avatar(true)}
+                <span style={{ display: 'flex', flexDirection: 'column', lineHeight: '18px', minWidth: 0 }}>
+                  <span style={{ fontWeight: 600 }}>{displayName}</span>
+                  <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--ink-muted)' }}>Employee</span>
+                </span>
               </div>
+              <button type="button" role="menuitem" className="kcq-menu-item" onClick={() => goTo('/profile')}>
+                <LuUser size={16} strokeWidth={1.75} /> My Profile
+              </button>
+              <button type="button" role="menuitem" className="kcq-menu-item" onClick={() => goTo('/settings')}>
+                <LuSettings size={16} strokeWidth={1.75} /> Settings
+              </button>
+              <div className="kcq-menu-sep" />
+              <button type="button" role="menuitem" className="kcq-menu-item is-danger" onClick={askLogout}>
+                <LuLogOut size={16} strokeWidth={1.75} /> Log out
+              </button>
             </div>
-            <div className="profile-menu-item" onClick={handleProfileClick}>
-              <FaUser className="profile-menu-icon" />
-              <span>My Profile</span>
-            </div>
-            <div className="profile-menu-item" onClick={handleSettingsClick}>
-              <FaCog className="profile-menu-icon" />
-              <span>Settings</span>
-            </div>
-            <div className="profile-menu-item profile-menu-logout" onClick={handleLogout}>
-              <FaSignOutAlt className="profile-menu-icon" />
-              <span>Logout</span>
+          )}
+        </div>
+      </div>
+
+      <Modal show={showLogoutModal} onHide={cancelLogout} centered aria-labelledby="logout-title">
+        <Modal.Body style={{ padding: 20 }}>
+          <div className="kcq-dialog-head">
+            <span className="kcq-icon-tile is-lg" style={{ width: 40, height: 40 }} aria-hidden="true">
+              <LuLogOut size={18} strokeWidth={1.75} />
+            </span>
+            <div>
+              <h2 id="logout-title">Log out?</h2>
+              <p>Are you sure you want to log out?</p>
             </div>
           </div>
-        )}
-      </div>
-      
-      {/* Logout Confirmation Modal */}
-      <Modal show={showLogoutModal} onHide={cancelLogout} centered>
-        <Modal.Header closeButton>
-          <Modal.Title>Confirm Logout</Modal.Title>
-        </Modal.Header>
-        <Modal.Body>Are you sure you want to log out?</Modal.Body>
+        </Modal.Body>
         <Modal.Footer>
-          <Button variant="secondary" onClick={cancelLogout}>
+          <button type="button" className="btn btn-outline" onClick={cancelLogout}>
             Cancel
-          </Button>
-          <Button variant="primary" onClick={confirmLogout} style={{ backgroundColor: '#091057', borderColor: '#091057' }}>
-            Logout
-          </Button>
+          </button>
+          <button type="button" className="btn btn-primary" onClick={confirmLogout}>
+            Log out
+          </button>
         </Modal.Footer>
       </Modal>
-    </div>
+    </header>
   );
 }
 

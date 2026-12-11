@@ -1,11 +1,113 @@
-.container {
-    border: none;
+/* Need Help (/need-help): contact card + FAQ accordion. Card surfaces and icon tiles
+   come from theme.css (.kcq-card, .kcq-card-head, .kcq-icon-tile). */
+
+.help-page {
+  display: grid;
+  grid-template-columns: 360px minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.help-contact {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 24px;
+}
+
+.help-card-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.help-contact-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.help-contact-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.help-contact-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.help-contact-label {
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  color: var(--ink-muted);
+}
+
+.help-contact-value {
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.help-contact-value.help-break {
+  word-break: break-all;
+}
+
+.help-faq-item {
+  border-bottom: 1px solid var(--border);
+}
+
+.help-faq-item:last-child {
+  border-bottom: 0;
+}
+
+.help-faq-heading {
+  margin: 0;
+  font-size: var(--fs-body);
+  font-weight: 500;
+  line-height: 20px;
+}
+
+.help-faq-q {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 16px 20px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--fs-body);
+  font-weight: 500;
+  text-align: left;
+  white-space: normal;
+  cursor: pointer;
+  transition: background-color .15s;
+}
+
+.help-faq-q:hover {
+  background: var(--wash);
+}
+
+.help-faq-q svg {
+  flex: none;
+  color: var(--ink-muted);
+}
+
+.help-faq-a {
+  padding: 0 20px 16px;
+  color: var(--ink-soft);
+  text-wrap: pretty;
+}
+
+@media (max-width: 1100px) {
+  .help-page {
+    grid-template-columns: minmax(0, 1fr);
   }
-  
-  .contact-section, .faq-section {
-    margin-bottom: 20px;
-  }
-  
-  .card {
-    border: none;
-  }
+}

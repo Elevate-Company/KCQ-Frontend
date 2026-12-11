@@ -1,117 +1,32 @@
-.manage-tickets-container {
-  max-width: 1400px;
-  border-radius: 10px;
-  padding: 20px;
-  background-color: #f9f9f9;
+/* ==========================================================================
+   Manage Tickets: toolbar + table shell
+   Screen-scoped (.tickets-*) only. Buttons, inputs, segmented control, table,
+   empty state and pagination come from css/theme.css.
+   ========================================================================== */
+
+.tickets-search {
+  width: 300px;
+  max-width: 100%;
 }
 
-.header-search-dropdown-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 1.5rem;
-  flex-wrap: wrap;
+.tickets-hint {
+  font-size: var(--fs-sm);
+  color: var(--ink-muted);
 }
 
-.header-ticket {
-  font-size: 24px;
-  font-weight: 600;
-  color: #0a215a;
-  margin-bottom: 0;
+/* Keeps six columns readable at 1024px; narrower screens scroll inside .kcq-table-wrap */
+.tickets-table {
+  min-width: 720px;
 }
 
-.search-dropdown-container {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.search-input-ticket {
-  padding: 10px 15px;
-  border: 1px solid #dee2e6;
-  border-radius: 5px;
-  width: 250px;
-  font-size: 14px;
-  transition: border-color 0.2s;
-}
-
-.search-input-ticket:focus {
-  border-color: #0a215a;
-  outline: none;
-  box-shadow: 0 0 0 0.2rem rgba(10, 33, 90, 0.25);
-}
-
-.filter-dropdown-ticket {
-  padding: 10px;
-  border: 1px solid #dee2e6;
-  border-radius: 5px;
-  width: 150px;
-  font-size: 14px;
-  background-color: white;
-  cursor: pointer;
-  transition: border-color 0.2s;
-}
-
-.filter-dropdown-ticket:focus {
-  border-color: #0a215a;
-  outline: none;
-  box-shadow: 0 0 0 0.2rem rgba(10, 33, 90, 0.25);
-}
-
-.ticket-cards-container {
-  margin-top: 1rem;
-}
-
-/* No tickets message styling */
-.no-tickets-message {
-  background-color: #f8f9fa;
-  padding: 2rem;
-  border-radius: 8px;
-  color: #6c757d;
-}
-
-/* Pagination styling */
-.pagination .page-item .page-link {
-  color: #0a215a;
-}
-
-.pagination .page-item.active .page-link {
-  background-color: #0a215a;
-  border-color: #0a215a;
-  color: white;
-}
-
-.pagination .page-item.disabled .page-link {
-  color: #6c757d;
-}
-
-/* Responsive adjustments */
-@media (max-width: 992px) {
-  .header-search-dropdown-row {
-    flex-direction: column;
-    align-items: flex-start;
+@media (max-width: 1180px) {
+  .tickets-hint {
+    display: none;
   }
-  
-  .search-dropdown-container {
-    margin-top: 1rem;
+}
+
+@media (max-width: 640px) {
+  .tickets-search {
     width: 100%;
-  }
-  
-  .search-input-ticket, 
-  .filter-dropdown-ticket {
-    width: 100%;
-  }
-}
-
-@media (max-width: 768px) {
-  .manage-tickets-container {
-    padding: 15px;
-  }
-
-  .form-control, 
-  .form-select {
-    font-size: 14px;
-    padding: 0.375rem 0.75rem;
   }
 }

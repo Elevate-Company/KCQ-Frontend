@@ -1,21 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import 'bootstrap/dist/css/bootstrap.min.css';
-import { Form, Button, Col, Row, Card, Alert } from 'react-bootstrap';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
-import Navbar from '../navbar/navbar';
+import { LuPlus, LuArrowRight, LuShip, LuAlertCircle, LuCheckCircle2, LuLoader2 } from 'react-icons/lu';
 import '../../css/managetrip/addtrip.css';
+import { API_BASE_URL } from '../../config';
+import { formatDuration, manilaInputToISO } from '../../utils/format';
 
-// Define theme colors
-const THEME = {
-  primary: '#0a215a',  // Dark blue from the current design
-  secondary: '#071c4d', // Darker variant
-  accent: '#e8f0fe',
-  success: '#34a853',
-  danger: '#ea4335',
-  warning: '#fbbc04',
-  light: '#f8f9fa'
-};
+const ICON = { size: 16, strokeWidth: 1.75, 'aria-hidden': true };
 
 function AddTrip() {
   const [boat, setBoat] = useState('');
@@ -36,7 +27,7 @@ function AddTrip() {
     const fetchBoats = async () => {
       try {
         const token = localStorage.getItem('accessToken');
-        const response = await axios.get(`${process.env.REACT_APP_API_BASE_URL}/api/ferry-boats/`, {
+        const response = await axios.get(`${API_BASE_URL}/api/ferry-boats/`, {
           headers: {
             'Content-Type': 'application/json',
             Authorization: `Token ${token}`,
@@ -89,41 +80,11 @@ function AddTrip() {
       const token = localStorage.getItem('accessToken');
 
       // Convert to Manila time (UTC+8) before sending to API
-      const formatDateForAPI = (localDateString) => {
-        // Create a date object with the given string (already in local time)
-        const localDate = new Date(localDateString);
-        
-        // Create a formatter that will output in Asia/Manila timezone
-        const formatter = new Intl.DateTimeFormat('en-US', {
-          timeZone: 'Asia/Manila',
-          year: 'numeric',
-          month: '2-digit',
-          day: '2-digit',
-          hour: '2-digit',
-          minute: '2-digit',
-          second: '2-digit',
-          hour12: false
-        });
-        
-        // Get parts and construct ISO string with Manila timezone offset (+08:00)
-        const parts = formatter.formatToParts(localDate);
-        const partValues = parts.reduce((acc, part) => {
-          acc[part.type] = part.value;
-          return acc;
-        }, {});
-        
-        const year = partValues.year;
-        const month = partValues.month;
-        const day = partValues.day;
-        const hour = partValues.hour;
-        const minute = partValues.minute;
-        const second = partValues.second;
-        
-        return `${year}-${month}-${day}T${hour}:${minute}:${second}+08:00`;
-      };
+      // Typed values are Philippine time; send them as-is with +08:00.
+      const formatDateForAPI = manilaInputToISO;
       
       const response = await axios.post(
-        `${process.env.REACT_APP_API_BASE_URL}/api/trips/`,
+        `${API_BASE_URL}/api/trips/`,
         {
           ferry_boat: { slug: boat },
           origin,
@@ -153,225 +114,201 @@ function AddTrip() {
     }
   };
 
+  // Display-only duration (validateForm still decides on submit).
+  const hasTimes = Boolean(departure && arrival);
+  const timesOk = hasTimes && new Date(arrival) > new Date(departure);
+
   return (
-    <>
-      <Navbar />
-      <div className="container py-4">
-        <Card className="shadow-sm border-0">
-          <Card.Header className="border-0 py-3" style={{ backgroundColor: THEME.primary, color: 'white' }}>
-            <div className="d-flex justify-content-between align-items-center">
-              <h2 className="mb-0 fw-bold">Create a Trip</h2>
-              <Button 
-                variant="outline-light"
-                style={{ width: "150px" }}
-                onClick={() => navigate('/manage-trips')}
-              >
-                <i className="fas fa-arrow-left me-2"></i>
-                Back to Trips
-              </Button>
-            </div>
-          </Card.Header>
-          
-          <Card.Body className="p-4">
-            {error && (
-              <Alert variant="danger" className="mb-4">
-                <i className="fas fa-exclamation-circle me-2"></i>
-                {error}
-              </Alert>
+    <form className="addtrip" onSubmit={handleSubmit}>
+      {error && (
+        <div className="kcq-alert tone-bad" role="alert">
+          <LuAlertCircle {...ICON} />
+          <span>{error}</span>
+        </div>
+      )}
+
+      {success && (
+        <div className="kcq-alert tone-ok" role="status">
+          <LuCheckCircle2 {...ICON} />
+          <span>Trip created successfully! Redirecting to trips list...</span>
+        </div>
+      )}
+
+      <section className="kcq-card kcq-card-pad addtrip-section" aria-labelledby="addtrip-route-title">
+        <div className="addtrip-section-head">
+          <h2 id="addtrip-route-title" className="kcq-card-title">Route</h2>
+          <p className="kcq-card-sub">Where the trip leaves from and where it arrives.</p>
+        </div>
+        <div className="addtrip-grid is-2">
+          <div className="kcq-field">
+            <label className="kcq-field-label" htmlFor="formOrigin">
+              Origin <span className="addtrip-req" aria-hidden="true">*</span>
+            </label>
+            <input
+              id="formOrigin"
+              type="text"
+              className="kcq-input"
+              placeholder="Enter origin"
+              value={origin}
+              onChange={(e) => setOrigin(e.target.value)}
+              required
+            />
+          </div>
+          <div className="kcq-field">
+            <label className="kcq-field-label" htmlFor="formDestination">
+              Destination <span className="addtrip-req" aria-hidden="true">*</span>
+            </label>
+            <input
+              id="formDestination"
+              type="text"
+              className="kcq-input"
+              placeholder="Enter destination"
+              value={destination}
+              onChange={(e) => setDestination(e.target.value)}
+              required
+            />
+          </div>
+        </div>
+        <div className="addtrip-preview">
+          <LuShip className="addtrip-preview-icon" size={18} strokeWidth={1.75} aria-hidden="true" />
+          <span className="addtrip-preview-label">Preview</span>
+          <span className="addtrip-preview-route">
+            <span className="kcq-sr-only">From </span>
+            {origin || 'Origin'}
+            <LuArrowRight className="addtrip-preview-arrow" size={16} strokeWidth={1.75} aria-hidden="true" />
+            <span className="kcq-sr-only"> to </span>
+            {destination || 'Destination'}
+          </span>
+        </div>
+      </section>
+
+      <section className="kcq-card kcq-card-pad addtrip-section" aria-labelledby="addtrip-schedule-title">
+        <div className="addtrip-section-head">
+          <h2 id="addtrip-schedule-title" className="kcq-card-title">Schedule</h2>
+          <p className="kcq-card-sub">Times are in Philippine time (UTC+8).</p>
+        </div>
+        <div className="addtrip-grid is-schedule">
+          <div className="kcq-field">
+            <label className="kcq-field-label" htmlFor="formDeparture">
+              Departure time <span className="addtrip-req" aria-hidden="true">*</span>
+            </label>
+            <input
+              id="formDeparture"
+              type="datetime-local"
+              className="kcq-input"
+              value={departure}
+              onChange={(e) => setDeparture(e.target.value)}
+              required
+            />
+          </div>
+          <div className="kcq-field">
+            <label className="kcq-field-label" htmlFor="formArrival">
+              Arrival time <span className="addtrip-req" aria-hidden="true">*</span>
+            </label>
+            <input
+              id="formArrival"
+              type="datetime-local"
+              className="kcq-input"
+              value={arrival}
+              onChange={(e) => setArrival(e.target.value)}
+              required
+            />
+          </div>
+          <div className={`addtrip-duration${hasTimes && !timesOk ? ' is-error' : ''}`} aria-live="polite">
+            <span className="addtrip-duration-label">Duration</span>
+            {hasTimes && !timesOk ? (
+              <span className="addtrip-duration-error">Check times</span>
+            ) : (
+              <span className="addtrip-duration-value">
+                {timesOk ? formatDuration(new Date(departure), new Date(arrival)) : '—'}
+              </span>
             )}
-            
-            {success && (
-              <Alert variant="success" className="mb-4">
-                <i className="fas fa-check-circle me-2"></i>
-                Trip created successfully! Redirecting to trips list...
-              </Alert>
-            )}
-            
-            <Form onSubmit={handleSubmit}>
-              <Row className="mb-4">
-                <Col md={6}>
-                  <Card className="h-100 border-0 shadow-sm">
-                    <Card.Body className="p-4">
-                      <h5 className="mb-4 fw-bold" style={{ color: THEME.primary }}>
-                        <i className="fas fa-route me-2"></i>
-                        Route Information
-                      </h5>
-                      
-                      <Form.Group className="mb-3" controlId="formOrigin">
-                        <Form.Label className="fw-medium">Origin*</Form.Label>
-                        <Form.Control
-                          type="text"
-                          placeholder="Enter origin"
-                          value={origin}
-                          onChange={(e) => setOrigin(e.target.value)}
-                          className="form-control-lg"
-                          required
-                        />
-                      </Form.Group>
-                      
-                      <Form.Group className="mb-3" controlId="formDestination">
-                        <Form.Label className="fw-medium">Destination*</Form.Label>
-                        <Form.Control
-                          type="text"
-                          placeholder="Enter destination"
-                          value={destination}
-                          onChange={(e) => setDestination(e.target.value)}
-                          className="form-control-lg"
-                          required
-                        />
-                      </Form.Group>
-                      
-                      <div className="d-flex align-items-center mb-3">
-                        <div className="route-icon">
-                          <i className="fas fa-map-marker-alt text-primary"></i>
-                          <div className="route-line"></div>
-                          <i className="fas fa-map-marker text-success"></i>
-                        </div>
-                        <div className="ms-3 text-muted">
-                          <div>From: {origin || 'Origin'}</div>
-                          <div>To: {destination || 'Destination'}</div>
-                        </div>
-                      </div>
-                    </Card.Body>
-                  </Card>
-                </Col>
-                
-                <Col md={6}>
-                  <Card className="h-100 border-0 shadow-sm">
-                    <Card.Body className="p-4">
-                      <h5 className="mb-4 fw-bold" style={{ color: THEME.primary }}>
-                        <i className="fas fa-calendar-alt me-2"></i>
-                        Schedule Information
-                      </h5>
-                      
-                      <Form.Group className="mb-3" controlId="formDeparture">
-                        <Form.Label className="fw-medium">Departure Time*</Form.Label>
-                        <Form.Control
-                          type="datetime-local"
-                          value={departure}
-                          onChange={(e) => setDeparture(e.target.value)}
-                          className="form-control-lg"
-                          required
-                        />
-                      </Form.Group>
-                      
-                      <Form.Group className="mb-3" controlId="formArrival">
-                        <Form.Label className="fw-medium">Arrival Time*</Form.Label>
-                        <Form.Control
-                          type="datetime-local"
-                          value={arrival}
-                          onChange={(e) => setArrival(e.target.value)}
-                          className="form-control-lg"
-                          required
-                        />
-                      </Form.Group>
-                      
-                      {departure && arrival && (
-                        <div className="time-info p-3 bg-light rounded">
-                          <div className="d-flex justify-content-between">
-                            <div>
-                              <small className="text-muted">Duration</small>
-                              <div className="fw-bold">
-                                {Math.round((new Date(arrival) - new Date(departure)) / (1000 * 60 * 60))} hours
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                      )}
-                    </Card.Body>
-                  </Card>
-                </Col>
-              </Row>
-              
-              <Row className="mb-4">
-                <Col md={12}>
-                  <Card className="border-0 shadow-sm">
-                    <Card.Body className="p-4">
-                      <h5 className="mb-4 fw-bold" style={{ color: THEME.primary }}>
-                        <i className="fas fa-ship me-2"></i>
-                        Boat Information
-                      </h5>
-                      
-                      <Row>
-                        <Col md={4}>
-                          <Form.Group className="mb-3" controlId="formBoat">
-                            <Form.Label className="fw-medium">Boat*</Form.Label>
-                            <Form.Select 
-                              value={boat} 
-                              onChange={(e) => setBoat(e.target.value)}
-                              className="form-control-lg"
-                              required
-                            >
-                              <option value="">Select Boat</option>
-                              {boats.map((boat) => (
-                                <option key={boat.id} value={boat.slug}>{boat.name}</option>
-                              ))}
-                            </Form.Select>
-                          </Form.Group>
-                        </Col>
-                        <Col md={4}>
-                          <Form.Group className="mb-3" controlId="formAvailableSeats">
-                            <Form.Label className="fw-medium">Available Seats*</Form.Label>
-                            <Form.Control
-                              type="number"
-                              placeholder="Enter available seats"
-                              value={availableSeats}
-                              onChange={(e) => setAvailableSeats(e.target.value)}
-                              className="form-control-lg"
-                              min="1"
-                              required
-                            />
-                          </Form.Group>
-                        </Col>
-                        <Col md={4}>
-                          <Form.Group className="mb-3" controlId="formCreatedBy">
-                            <Form.Label className="fw-medium">Created By</Form.Label>
-                            <Form.Control
-                              type="text"
-                              value={createdBy}
-                              className="form-control-lg"
-                              readOnly
-                              disabled
-                            />
-                          </Form.Group>
-                        </Col>
-                      </Row>
-                    </Card.Body>
-                  </Card>
-                </Col>
-              </Row>
-              
-              <div className="d-flex justify-content-center mt-4">
-                <Button 
-                  variant="secondary" 
-                  onClick={() => navigate('/manage-trips')}
-                  className="me-2 px-4 py-2"
-                  disabled={loading}
-                >
-                  Cancel
-                </Button>
-                <Button 
-                  variant="primary" 
-                  type="submit" 
-                  className="px-4 py-2"
-                  style={{ backgroundColor: THEME.primary, borderColor: THEME.primary }}
-                  disabled={loading}
-                >
-                  {loading ? (
-                    <>
-                      <span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
-                      Creating...
-                    </>
-                  ) : (
-                    'Create Trip'
-                  )}
-                </Button>
-              </div>
-            </Form>
-          </Card.Body>
-        </Card>
+          </div>
+        </div>
+      </section>
+
+      <section className="kcq-card kcq-card-pad addtrip-section" aria-labelledby="addtrip-boat-title">
+        <div className="addtrip-section-head">
+          <h2 id="addtrip-boat-title" className="kcq-card-title">Boat</h2>
+          <p className="kcq-card-sub">Vessel and seats open for sale.</p>
+        </div>
+        <div className="addtrip-grid is-3">
+          <div className="kcq-field">
+            <label className="kcq-field-label" htmlFor="formBoat">
+              Boat <span className="addtrip-req" aria-hidden="true">*</span>
+            </label>
+            <select
+              id="formBoat"
+              className="form-select"
+              value={boat}
+              onChange={(e) => setBoat(e.target.value)}
+              required
+            >
+              <option value="">Select Boat</option>
+              {boats.map((boat) => (
+                <option key={boat.id} value={boat.slug}>{boat.name}</option>
+              ))}
+            </select>
+          </div>
+          <div className="kcq-field">
+            <label className="kcq-field-label" htmlFor="formAvailableSeats">
+              Available seats <span className="addtrip-req" aria-hidden="true">*</span>
+            </label>
+            <input
+              id="formAvailableSeats"
+              type="number"
+              className="kcq-input kcq-tnum"
+              placeholder="Enter available seats"
+              value={availableSeats}
+              onChange={(e) => setAvailableSeats(e.target.value)}
+              min="1"
+              required
+            />
+          </div>
+          <div className="kcq-field">
+            <label className="kcq-field-label addtrip-label-soft" htmlFor="formCreatedBy">
+              Created by
+            </label>
+            <input
+              id="formCreatedBy"
+              type="text"
+              className="kcq-input"
+              value={createdBy}
+              readOnly
+              disabled
+            />
+          </div>
+        </div>
+      </section>
+
+      <div className="addtrip-actions">
+        <button
+          type="button"
+          className="btn btn-ghost"
+          onClick={() => navigate('/manage-trips')}
+          disabled={loading}
+        >
+          Cancel
+        </button>
+        <button
+          type="submit"
+          className="btn btn-primary"
+          disabled={loading}
+        >
+          {loading ? (
+            <>
+              <LuLoader2 className="kcq-spinner" {...ICON} />
+              Creating...
+            </>
+          ) : (
+            <>
+              <LuPlus {...ICON} />
+              Create trip
+            </>
+          )}
+        </button>
       </div>
-    </>
+    </form>
   );
 }
 

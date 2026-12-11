@@ -1,0 +1,52 @@
+/* ==========================================================================
+   Reports (core/report/reports.js)
+   Tokens and base components come from css/theme.css. This file loads BEFORE
+   bootstrap.min.css and theme.css, so every rule is scoped under a .rep-*
+   class with enough specificity to win over theme classes it refines.
+   No chart library: breakdowns are tables and plain CSS % bars.
+   ========================================================================== */
+
+.rep-period { display: inline-flex; align-items: center; gap: 8px; color: var(--ink-soft); font-weight: 500; }
+.rep-period svg { color: var(--ink-muted); }
+
+/* ---------- KPI tiles (label + value left, icon right) ---------- */
+.rep-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.kcq-stat-tile.rep-kpi { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; }
+.rep-kpi-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.kcq-icon-tile.rep-kpi-icon { width: 40px; height: 40px; }
+
+/* ---------- Financial summary + passenger types ---------- */
+.rep-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
+.rep-fin tbody td { height: 44px; }
+.rep-fin .kcq-num { font-variant-numeric: tabular-nums; }
+.rep-fin tr.rep-row-strong td { color: var(--ink); font-weight: 600; }
+
+.rep-mix { list-style: none; margin: 0; padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+.rep-mix-item { display: flex; flex-direction: column; gap: 6px; }
+.rep-mix-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.rep-mix-label { font-weight: 500; color: var(--ink); }
+.rep-mix-value { font-size: var(--fs-sm); color: var(--ink-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rep-mix-count { color: var(--ink); font-weight: 500; }
+
+.rep-bar { display: block; height: 8px; border-radius: 4px; background: var(--neutral-subtle); overflow: hidden; }
+.rep-bar.is-thin { height: 6px; border-radius: 3px; flex: 1; min-width: 48px; }
+.rep-bar-fill { display: block; height: 100%; border-radius: inherit; background: var(--primary); transition: width .3s ease; }
+
+/* ---------- Top routes ---------- */
+.rep-routes { min-width: 720px; }
+.rep-routes tbody td { height: 52px; }
+.rep-routes .kcq-num { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rep-routes .rep-cell-ink { color: var(--ink); }
+.rep-occ { display: flex; align-items: center; gap: 8px; min-width: 140px; }
+.rep-occ-value { min-width: 48px; text-align: right; font-size: var(--fs-sm); color: var(--ink); font-variant-numeric: tabular-nums; }
+
+/* ---------- Responsive ---------- */
+@media (max-width: 1279px) {
+  .rep-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 900px) {
+  .rep-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 640px) {
+  .rep-kpis { grid-template-columns: minmax(0, 1fr); }
+}

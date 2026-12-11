@@ -1,69 +1,87 @@
-.editcard-container {
-    width: 100%;
-    max-width: 1200px;
-    margin: 20px auto;
-    padding: 20px;
-    background-color: #fff;
-    border-radius: 10px;
-    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+/* Settings > Edit profile card. Card shell (.set-card, .set-card-head, .set-card-foot)
+   is in settings.css; inputs and buttons come from theme.css. */
+
+.set-photo-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
 }
 
-.editcard-content {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    position: relative;
+.set-avatar {
+  width: 72px;
+  height: 72px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 50%;
+  background: var(--primary-subtle);
+  color: var(--primary);
+  font-size: 24px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: box-shadow .15s;
 }
 
-.editcard-title {
-    font-size: 25px;
-    margin-bottom: 10px;
-    color: #333;
+.set-avatar:hover {
+  box-shadow: 0 0 0 3px var(--primary-subtle-hover);
 }
 
-.editcard-label {
-    margin-top: 15px;
-    margin-bottom: 5px;
-    font-size: 14px;
-    font-weight: bold;
-    color: #555;
+.set-avatar:focus-visible {
+  box-shadow: var(--ring);
 }
 
-.editcard-input {
-    width: 100%;
-    max-width: 400px;
-    padding: 10px;
-    font-size: 14px;
-    border: 1px solid #ccc;
-    border-radius: 5px;
-    outline: none;
-    color: #333;
+.set-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 
-.editcard-input:focus {
-    border-color: #091057;
-    box-shadow: 0 0 5px rgba(9, 16, 87, 0.5);
+/* Skeleton version of the avatar (rendered as a .kcq-skel span). Two classes so it
+   beats theme.css .kcq-skel (height 12px, radius 6px), which is bundled later. */
+.kcq-skel.set-avatar {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  cursor: default;
 }
 
-.editcard-button-container {
-    width: 100%;
-    display: flex;
-    justify-content: flex-end;
-    margin-top: 20px;
+.set-photo-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
 }
 
-.update-profile-button {
-    padding: 10px 20px;
-    font-size: 14px;
-    font-weight: bold;
-    color: white;
-    background-color: #091057;
-    border: none;
-    border-radius: 5px;
-    cursor: pointer;
-    transition: background-color 0.3s ease;
+.set-photo-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
-.update-profile-button:hover {
-    background-color: #06316d;
+.set-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 12px;
+}
+
+.set-field-wide {
+  grid-column: 1 / -1;
+}
+
+.set-profile-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+@media (max-width: 600px) {
+  .set-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

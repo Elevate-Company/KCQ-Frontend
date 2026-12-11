@@ -1,20 +1,10 @@
 import React, { useState, useEffect } from 'react';
+import { API_BASE_URL } from '../../config';
 import '../../css/navbar/profilecard.css';
-import avatar from '../../assets/avatar.png';
 import axios from 'axios';
-import { toast } from 'react-toastify';
-
-// Define consistent colors for the application
-const THEME = {
-  primary: '#0a215a',  // Changed to match the sidebar dark blue
-  secondary: '#071c4d', // Darker variant
-  accent: '#e8f0fe',
-  success: '#34a853',
-  danger: '#ea4335',
-  warning: '#fbbc04',
-  dark: '#071440', 
-  light: '#f8f9fa'
-};
+import { LuAlertCircle } from 'react-icons/lu';
+import Skeleton from '../../components/ui/Skeleton';
+import { initials } from '../../utils/format';
 
 function ProfileCard() {
   const [userData, setUserData] = useState({
@@ -27,8 +17,9 @@ function ProfileCard() {
   });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  
-  const apiUrl = process.env.REACT_APP_API_BASE_URL || 'http://127.0.0.1:8000';
+  const [imageFailed, setImageFailed] = useState(false);
+
+  const apiUrl = API_BASE_URL;
 
   useEffect(() => {
     const fetchUserData = async () => {
@@ -51,7 +42,7 @@ function ProfileCard() {
           mobile_number: data.mobile_number || 'N/A',
           profile_image: data.profile_image ? `${apiUrl}${data.profile_image}` : null
         });
-        
+
         setLoading(false);
       } catch (error) {
         console.error('Error fetching user data:', error);
@@ -63,68 +54,70 @@ function ProfileCard() {
     fetchUserData();
   }, [apiUrl]);
 
-  const fullName = userData.first_name !== 'N/A' && userData.last_name !== 'N/A' 
-    ? `${userData.first_name} ${userData.last_name}` 
+  const fullName = userData.first_name !== 'N/A' && userData.last_name !== 'N/A'
+    ? `${userData.first_name} ${userData.last_name}`
     : userData.username;
 
   return (
-    <div className="profile-card-container ms-1 mt-4">
-      {/* Header */}
-      <div className="profile-card-header" style={{ 
-        background: THEME.primary,
-        color: 'white',
-        padding: '15px',
-        borderTopLeftRadius: '8px',
-        borderTopRightRadius: '8px',
-        marginBottom: '15px',
-        display: 'flex',
-        alignItems: 'center'
-      }}>
-        <i className="fas fa-user-circle me-2"></i>
-        <h5 className="mb-0 fw-bold">My Profile</h5>
-      </div>
+    <div className="prof-page">
+      <section className="kcq-card prof-card" aria-labelledby="prof-title">
+        <div className="prof-card-head">
+          <h3 className="kcq-card-title" id="prof-title">Account details</h3>
+          <p className="kcq-card-sub">Your employee account. Edit these details in Settings.</p>
+        </div>
 
-      <div className="profile-card-content">
         {loading ? (
-          <div className="text-center py-4">
-            <div className="spinner-border text-primary" role="status">
-              <span className="visually-hidden">Loading...</span>
+          <div className="prof-body" aria-busy="true">
+            <div className="prof-identity">
+              <Skeleton className="prof-avatar" />
+              <div className="prof-identity-text">
+                <Skeleton width={160} height={16} />
+                <Skeleton width={70} />
+              </div>
+            </div>
+            <div className="prof-skel-rows">
+              {[0, 1, 2, 3].map((i) => (
+                <div key={i} className="prof-skel-row">
+                  <Skeleton width={80} />
+                  <Skeleton width={i % 2 ? '45%' : '60%'} />
+                </div>
+              ))}
             </div>
           </div>
         ) : error ? (
-          <div className="alert alert-danger">{error}</div>
+          <div className="kcq-alert tone-bad" role="alert">
+            <LuAlertCircle size={16} strokeWidth={1.75} aria-hidden="true" />
+            <span>{error}</span>
+          </div>
         ) : (
-          <>
-            <div className="profile-info-container">
-              <div className="profile-avatar-holder">
-                <img 
-                  src={userData.profile_image || avatar} 
-                  alt="Profile Avatar" 
-                  className="profile-avatar-settings" 
-                />
+          <div className="prof-body">
+            <div className="prof-identity">
+              <span className="prof-avatar" aria-hidden="true">
+                {userData.profile_image && !imageFailed ? (
+                  <img src={userData.profile_image} alt="" onError={() => setImageFailed(true)} />
+                ) : (
+                  initials(fullName)
+                )}
+              </span>
+              <div className="prof-identity-text">
+                <span className="prof-name">{fullName}</span>
+                <span className="kcq-muted">Employee</span>
               </div>
-              <div className="profile-text">
-                <h4>{fullName}</h4>
-                <p className="profile-position">EMPLOYEE</p>
-              </div>
             </div>
-            <div className="profile-name-section">
-              <p className="profile-name-label">Name:</p>
-              <p className="profile-name">{fullName}</p>
-            </div>
-            <hr />
-            <div className="profile-email-section">
-              <p className="profile-email-label">Email:</p>
-              <p className="profile-email">{userData.email}</p>
-            </div>
-            <hr />
-            <div className="profile-number-section">
-              <p className="profile-number-label">Mobile:</p>
-              <p className="profile-number">{userData.mobile_number}</p>
-            </div>
-          </>
+
+            <dl className="kcq-dl prof-dl">
+              <dt>Name</dt>
+              <dd>{fullName}</dd>
+              <dt>Username</dt>
+              <dd>{userData.username}</dd>
+              <dt>Email</dt>
+              <dd>{userData.email}</dd>
+              <dt>Mobile</dt>
+              <dd className="kcq-tnum">{userData.mobile_number}</dd>
+            </dl>
+          </div>
         )}
-      </div>
+      </section>
     </div>
   );
 }

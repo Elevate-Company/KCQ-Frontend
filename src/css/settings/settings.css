@@ -1,25 +1,41 @@
-.settings-container {
-  display: flex;
-  flex-wrap: wrap; /* Allows cards to wrap to the next line */
-  justify-content: space-between;
-  align-items: flex-start;
-  margin: 20px;
+/* Settings page: two cards side by side (Edit profile, Change password).
+   Shared card layout for both cards lives here; inputs and buttons come from theme.css. */
+
+.set-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
   gap: 20px;
+  align-items: start;
 }
 
-.settings-container > div {
-  flex: 1;
-  min-width: 300px; /* Prevents cards from becoming too narrow */
+.set-card {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 24px;
 }
 
-.profile-card-container {
-  max-width: 48%;
+.set-card-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
-.editcard-container {
-  max-width: 48%;
+.set-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
 }
 
-.change-password {
-  max-width: 48%; /* Ensure the ChangePassword card takes the full width */
+.set-card-foot.is-split {
+  justify-content: space-between;
+}
+
+@media (max-width: 1100px) {
+  .set-page {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

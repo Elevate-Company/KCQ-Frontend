@@ -24,9 +24,8 @@ import NeedHelp from './core/help/needhelp';
 import AddPassenger from './core/addpassenger';
 import Ticket from './core/issueticket/ticket';
 import Scanner from './core/scanner/scanner';
-import 'bootstrap/dist/css/bootstrap.min.css';
-
-const isAuthenticated = () => localStorage.getItem('accessToken');
+// Design system tokens + Bootstrap overrides. Must stay AFTER bootstrap.min.css.
+import './css/theme.css';
 
 function App() {
     return (
@@ -53,13 +52,9 @@ function App() {
                 <Route
                     path="/"
                     element={
-                        isAuthenticated() ? (
-                            <ProtectedRoute isAuthenticated={isAuthenticated}>
-                                <Dashboard />
-                            </ProtectedRoute>
-                        ) : (
-                            <Navigate to="/login" replace />
-                        )
+                        <ProtectedRoute>
+                            <Dashboard />
+                        </ProtectedRoute>
                     }
                 >
                     <Route index element={<Navigate to="dashboard" replace />} />

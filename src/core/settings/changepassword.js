@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import '../../css/settings/changepassword.css';
 import axios from 'axios';
+import { LuAlertCircle, LuCheckCircle2, LuKeyRound, LuLogOut } from 'react-icons/lu';
+import { API_BASE_URL } from '../../config';
 
 function ChangePassword() {
   const navigate = useNavigate();
@@ -16,7 +18,7 @@ function ChangePassword() {
     if (confirmLogout) {
       localStorage.clear();
       alert('Logged out!');
-      navigate('/login'); 
+      navigate('/login');
     } else {
       alert('Logout canceled.');
     }
@@ -31,7 +33,7 @@ function ChangePassword() {
 
     const token = localStorage.getItem('accessToken');
     try {
-      const response = await axios.post(`${process.env.REACT_APP_API_BASE_URL}/api/accounts/update-password/`, {
+      const response = await axios.post(`${API_BASE_URL}/api/accounts/update-password/`, {
         old_password: currentPassword,
         new_password: newPassword,
         confirm_password: confirmNewPassword,
@@ -70,59 +72,77 @@ function ChangePassword() {
   };
 
   return (
-    <div className="change-password-container ms-3 mt-4">
-      <div className="change-password-content">
-        <p className="change-password-title">Change Password</p>
-
-        <form onSubmit={handleChangePassword}>
-          <div className="password-field">
-            <label htmlFor="current-password" className="change-password-label">CURRENT PASSWORD</label>
-            <div className="password-input-container">
-              <input
-                type="password"
-                id="current-password"
-                value={currentPassword}
-                onChange={(e) => setCurrentPassword(e.target.value)}
-                required
-              />
-            </div>
-          </div>
-
-          <div className="password-field">
-            <label htmlFor="new-password" className="change-password-label">NEW PASSWORD</label>
-            <div className="password-input-container">
-              <input
-                type="password"
-                id="new-password"
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                required
-              />
-            </div>
-          </div>
-
-          <div className="password-field">
-            <label htmlFor="confirm-new-password" className="change-password-label">CONFIRM NEW PASSWORD</label>
-            <div className="password-input-container">
-              <input
-                type="password"
-                id="confirm-new-password"
-                value={confirmNewPassword}
-                onChange={(e) => setConfirmNewPassword(e.target.value)}
-                required
-              />
-            </div>
-          </div>
-
-          {error && <p className="text-danger">{error}</p>}
-          {success && <p className="text-success">{success}</p>}
-
-          <button type="submit" className="btn btn-primary mt-3">Change Password</button>
-        </form>
-
-        <button onClick={handleLogout} className="btn btn-danger mt-3">Logout</button>
+    <section className="kcq-card set-card" aria-labelledby="set-password-title">
+      <div className="set-card-head">
+        <h3 className="kcq-card-title" id="set-password-title">Change password</h3>
+        <p className="kcq-card-sub">You’ll stay logged in on this device.</p>
       </div>
-    </div>
+
+      <form className="set-password-form" onSubmit={handleChangePassword}>
+        <div className="kcq-field">
+          <label htmlFor="current-password" className="kcq-field-label">Current password</label>
+          <input
+            type="password"
+            id="current-password"
+            className="kcq-input"
+            autoComplete="current-password"
+            value={currentPassword}
+            onChange={(e) => setCurrentPassword(e.target.value)}
+            required
+          />
+        </div>
+
+        <div className="kcq-field">
+          <label htmlFor="new-password" className="kcq-field-label">New password</label>
+          <input
+            type="password"
+            id="new-password"
+            className="kcq-input"
+            autoComplete="new-password"
+            value={newPassword}
+            onChange={(e) => setNewPassword(e.target.value)}
+            required
+          />
+        </div>
+
+        <div className="kcq-field">
+          <label htmlFor="confirm-new-password" className="kcq-field-label">Confirm new password</label>
+          <input
+            type="password"
+            id="confirm-new-password"
+            className="kcq-input"
+            autoComplete="new-password"
+            value={confirmNewPassword}
+            onChange={(e) => setConfirmNewPassword(e.target.value)}
+            required
+          />
+        </div>
+
+        {error && (
+          <div className="kcq-alert tone-bad" role="alert">
+            <LuAlertCircle size={16} strokeWidth={1.75} aria-hidden="true" />
+            <span className="set-alert-text">{error}</span>
+          </div>
+        )}
+        {success && (
+          <div className="kcq-alert tone-ok" role="status">
+            <LuCheckCircle2 size={16} strokeWidth={1.75} aria-hidden="true" />
+            <span>{success}</span>
+          </div>
+        )}
+
+        <div className="set-card-foot is-split">
+          <button type="button" onClick={handleLogout} className="btn btn-outline-danger">
+            <LuLogOut size={16} strokeWidth={1.75} aria-hidden="true" />
+            Log out
+          </button>
+          <button type="submit" className="btn btn-outline">
+            <LuKeyRound size={16} strokeWidth={1.75} aria-hidden="true" />
+            Update password
+          </button>
+        </div>
+      </form>
+    </section>
   );
 }
 

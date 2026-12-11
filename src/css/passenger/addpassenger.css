@@ -1,18 +1,33 @@
-.input-sm {
-    max-width: 300px; /* Adjust the width as needed */
-  }
-  
-  .btn-sm {
-    max-width: 150px; /* Adjust the width as needed */
-    background-color: #091057; /* Set the background color */
-    color: white; /* Set the text color */
-    border: none; /* Remove border */
-    border-radius: 5px; /* Add border radius */
-    cursor: pointer; /* Change cursor to pointer */
-    transition: background-color 0.3s ease, transform 0.3s ease; /* Add transition effects */
-  }
-  
-  .btn-sm:hover {
-    background-color: #071540; /* Change background color on hover */
-    transform: scale(1.05); /* Add scale effect on hover */
-  }
+/* ==========================================================================
+   Add passenger (core/addpassenger.js)
+   Tokens and base components come from css/theme.css. This file loads BEFORE
+   bootstrap.min.css and theme.css, so every rule is scoped under a .pax-form*
+   class with enough specificity to win over theme classes it refines.
+   ========================================================================== */
+
+.kcq-card.pax-form-card {
+  width: 100%;
+  max-width: 680px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.pax-form-head { display: flex; flex-direction: column; gap: 2px; }
+.pax-form { display: flex; flex-direction: column; gap: 18px; margin: 0; }
+.pax-form-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.kcq-field.pax-form-count { max-width: 240px; }
+.pax-form .pax-req { color: var(--danger); }
+.pax-form .pax-optional { font-weight: 400; color: var(--ink-muted); }
+.pax-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+@media (max-width: 640px) {
+  .pax-form-row { grid-template-columns: minmax(0, 1fr); }
+  .kcq-field.pax-form-count { max-width: none; }
+}

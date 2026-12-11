@@ -1,17 +1,21 @@
 import React, { useState, useEffect } from 'react';
-import '../../css/dashboard/ticket_sold.css'; 
-import ticketImage from '../../assets/ticket.png'; 
+import '../../css/dashboard/ticket_sold.css';
 import axios from 'axios';
+import { LuTicket } from 'react-icons/lu';
+import { API_BASE_URL } from '../../config';
+import { SkeletonStatTiles } from '../../components/ui/Skeleton';
+import { formatNumber } from '../../utils/format';
 
 function TicketSold() {
   const [ticketsSold, setTicketsSold] = useState(0);
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const fetchTicketsSold = async () => {
       const token = localStorage.getItem('accessToken');
       try {
-        const response = await axios.get(`${process.env.REACT_APP_API_BASE_URL}/api/tickets/`, {
+        const response = await axios.get(`${API_BASE_URL}/api/tickets/`, {
           headers: {
             'Content-Type': 'application/json',
             'Authorization': `Token ${token}`,
@@ -19,30 +23,36 @@ function TicketSold() {
         });
         console.log('Response status:', response.status);
         console.log('Response headers:', response.headers);
-        setTicketsSold(response.data.length); 
+        setTicketsSold(response.data.length);
       } catch (error) {
         console.error('Error fetching tickets:', error);
         setError('Failed to fetch tickets');
       }
+      setLoading(false);
     };
 
     fetchTicketsSold();
   }, []);
 
+  if (loading) return <SkeletonStatTiles count={1} />;
+
+  const value = error ? '—' : formatNumber(ticketsSold);
+
   return (
-    <div className="card shadow-sm border-0 mb-4 col-12 col-md-6 col-lg-4 position-relative ticket-card">
-      <div className="d-flex align-items-center ticket-header">
-        <img 
-          src={ticketImage} 
-          alt="Ticket" 
-          className="ticket-icon"
-        />
-        <span className="ticket-amount">{ticketsSold}</span>
+    <div className="kcq-stat-tile">
+      <div className="kcq-stat-head">
+        <span className="kcq-stat-label">Tickets sold</span>
+        <span className="kcq-icon-tile" aria-hidden="true">
+          <LuTicket size={18} strokeWidth={1.75} />
+        </span>
       </div>
-      <div className="card-body fade-in-up">
-        <h4 className="card-title mt-4">Total Tickets Sold</h4>
-        {error && <p className="text-danger">{error}</p>}
-        <p className="today-text">Today</p>
+      <div className="kcq-stat-body">
+        <span className="kcq-stat-value" title={value}>{value}</span>
+        {error ? (
+          <span className="kcq-error" role="alert">{error}</span>
+        ) : (
+          <span className="kcq-stat-period">All time</span>
+        )}
       </div>
     </div>
   );

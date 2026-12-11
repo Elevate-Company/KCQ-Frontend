@@ -1,7 +1,11 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { API_BASE_URL } from '../../config';
 import '../../css/settings/editcard.css';
 import { toast } from 'react-toastify';
 import axios from 'axios';
+import { LuAlertCircle, LuImage, LuUpload, LuUser } from 'react-icons/lu';
+import Skeleton from '../../components/ui/Skeleton';
+import { initials } from '../../utils/format';
 
 function EditCard() {
   const [username, setUsername] = useState('N/A');
@@ -15,8 +19,8 @@ function EditCard() {
   const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState(false);
   const fileInputRef = useRef(null);
-  
-  const apiUrl = process.env.REACT_APP_API_BASE_URL || 'http://127.0.0.1:8000';
+
+  const apiUrl = API_BASE_URL;
 
   useEffect(() => {
     const fetchUserData = async () => {
@@ -36,11 +40,11 @@ function EditCard() {
         setEmail(data.email || 'N/A');
         setFirstName(data.first_name || 'N/A');
         setLastName(data.last_name || 'N/A');
-        
+
         if (data.profile_image) {
           setProfileImageUrl(`${apiUrl}${data.profile_image}`);
         }
-        
+
         setLoading(false);
       } catch (error) {
         console.error('Error fetching user data:', error);
@@ -57,7 +61,7 @@ function EditCard() {
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0];
       setProfileImage(file);
-      
+
       // Preview the image
       const reader = new FileReader();
       reader.onloadend = () => {
@@ -72,21 +76,21 @@ function EditCard() {
       toast.warning('Please select an image to upload');
       return;
     }
-    
+
     setUpdating(true);
     const token = localStorage.getItem('accessToken');
-    
+
     try {
       const formData = new FormData();
       formData.append('profile_image', profileImage);
-      
+
       await axios.post(`${apiUrl}/api/accounts/upload-profile-image/`, formData, {
         headers: {
           'Authorization': `Token ${token}`,
           'Content-Type': 'multipart/form-data'
         }
       });
-      
+
       toast.success('Profile image updated successfully');
       setUpdating(false);
     } catch (error) {
@@ -100,16 +104,16 @@ function EditCard() {
   const handleUpdateProfile = async () => {
     setUpdating(true);
     const token = localStorage.getItem('accessToken');
-    
+
     try {
-      await axios.put(`${apiUrl}/api/accounts/update-profile/`, 
+      await axios.put(`${apiUrl}/api/accounts/update-profile/`,
         {
           username,
           mobile_number: phone,
           email,
           first_name: firstName,
           last_name: lastName
-        }, 
+        },
         {
           headers: {
             'Content-Type': 'application/json',
@@ -117,7 +121,7 @@ function EditCard() {
           }
         }
       );
-      
+
       toast.success('Profile updated successfully');
       setUpdating(false);
     } catch (error) {
@@ -128,121 +132,163 @@ function EditCard() {
     }
   };
 
+  const openFilePicker = () => fileInputRef.current.click();
+
+  const realName = [firstName, lastName].filter((v) => v && v !== 'N/A').join(' ');
+
   return (
-    <div className="editcard-container ms-3 mt-4">
-      <div className="editcard-content">
-        <p className="editcard-title">Edit Profile</p>
-        
-        {error && <p className="text-danger">{error}</p>}
-        
-        {loading ? (
-          <div className="d-flex justify-content-center">
-            <div className="spinner-border text-primary" role="status">
-              <span className="visually-hidden">Loading...</span>
+    <section className="kcq-card set-card" aria-labelledby="set-profile-title">
+      <div className="set-card-head">
+        <h3 className="kcq-card-title" id="set-profile-title">Edit profile</h3>
+        <p className="kcq-card-sub">Shown in the top bar and on activity logs.</p>
+      </div>
+
+      {error && (
+        <div className="kcq-alert tone-bad" role="alert">
+          <LuAlertCircle size={16} strokeWidth={1.75} aria-hidden="true" />
+          <span>{error}</span>
+        </div>
+      )}
+
+      {loading ? (
+        <div className="set-profile-skeleton" aria-busy="true">
+          <div className="set-photo-row">
+            <Skeleton className="set-avatar" />
+            <div className="set-photo-actions">
+              <Skeleton variant="btn" width={120} />
+              <Skeleton width={160} />
             </div>
           </div>
-        ) : (
-          <>
-            <div className="text-center mb-4">
-              <div 
-                onClick={() => fileInputRef.current.click()} 
-                style={{ 
-                  cursor: 'pointer', 
-                  margin: '0 auto',
-                  width: '150px',
-                  height: '150px',
-                  borderRadius: '50%',
-                  overflow: 'hidden',
-                  border: '1px dashed #ccc',
-                  display: 'flex',
-                  justifyContent: 'center',
-                  alignItems: 'center',
-                  backgroundImage: profileImageUrl ? `url(${profileImageUrl})` : 'none',
-                  backgroundSize: 'cover',
-                  backgroundPosition: 'center'
-                }}
-              >
-                {!profileImageUrl && <span>Click to upload image</span>}
+          <div className="set-fields">
+            {[0, 1, 2, 3, 4].map((i) => (
+              <div key={i} className={`kcq-field${i === 4 ? ' set-field-wide' : ''}`}>
+                <Skeleton width={90} />
+                <Skeleton height={36} style={{ borderRadius: 'var(--r-control)' }} />
               </div>
-              <input 
-                type="file" 
-                ref={fileInputRef}
-                style={{ display: 'none' }} 
-                accept="image/*"
-                onChange={handleProfileImageChange}
+            ))}
+          </div>
+        </div>
+      ) : (
+        <>
+          <div className="set-photo-row">
+            <button
+              type="button"
+              className="set-avatar"
+              onClick={openFilePicker}
+              aria-label="Choose a profile photo"
+            >
+              {profileImageUrl ? (
+                <img src={profileImageUrl} alt="" />
+              ) : realName ? (
+                initials(realName)
+              ) : (
+                <LuUser size={28} strokeWidth={1.75} aria-hidden="true" />
+              )}
+            </button>
+            <input
+              type="file"
+              ref={fileInputRef}
+              className="kcq-sr-only"
+              tabIndex={-1}
+              aria-hidden="true"
+              accept="image/*"
+              onChange={handleProfileImageChange}
+            />
+            <div className="set-photo-actions">
+              <div className="set-photo-buttons">
+                <button type="button" className="btn btn-outline btn-sm" onClick={openFilePicker}>
+                  <LuImage size={14} strokeWidth={1.75} aria-hidden="true" />
+                  Choose photo
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={handleImageUpload}
+                  disabled={!profileImage || updating}
+                >
+                  <LuUpload size={14} strokeWidth={1.75} aria-hidden="true" />
+                  {updating ? 'Uploading...' : 'Upload photo'}
+                </button>
+              </div>
+              <span className="kcq-help">
+                {profileImage
+                  ? `${profileImage.name} selected. Click Upload photo to save it.`
+                  : 'JPG or PNG, square works best.'}
+              </span>
+            </div>
+          </div>
+
+          <div className="set-fields">
+            <div className="kcq-field">
+              <label htmlFor="firstName" className="kcq-field-label">First name</label>
+              <input
+                type="text"
+                id="firstName"
+                className="kcq-input"
+                autoComplete="given-name"
+                value={firstName}
+                onChange={(e) => setFirstName(e.target.value)}
               />
-              <button 
-                className="btn btn-sm btn-primary mt-2" 
-                onClick={handleImageUpload}
-                disabled={!profileImage || updating}
-              >
-                {updating ? 'Uploading...' : 'Upload Image'}
-              </button>
             </div>
-
-            <div className="row mb-3">
-              <div className="col">
-                <label htmlFor="firstName" className="editcard-label">FIRST NAME:</label>
-                <input
-                  type="text"
-                  id="firstName"
-                  className="editcard-input"
-                  value={firstName}
-                  onChange={(e) => setFirstName(e.target.value)}
-                />
-              </div>
-              <div className="col">
-                <label htmlFor="lastName" className="editcard-label">LAST NAME:</label>
-                <input
-                  type="text"
-                  id="lastName"
-                  className="editcard-input"
-                  value={lastName}
-                  onChange={(e) => setLastName(e.target.value)}
-                />
-              </div>
+            <div className="kcq-field">
+              <label htmlFor="lastName" className="kcq-field-label">Last name</label>
+              <input
+                type="text"
+                id="lastName"
+                className="kcq-input"
+                autoComplete="family-name"
+                value={lastName}
+                onChange={(e) => setLastName(e.target.value)}
+              />
             </div>
-
-            <label htmlFor="username" className="editcard-label">USERNAME:</label>
-            <input
-              type="text"
-              id="username"
-              className="editcard-input"
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-            />
-
-            <label htmlFor="phone" className="editcard-label">PHONE NUMBER:</label>
-            <input
-              type="text"
-              id="phone"
-              className="editcard-input"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-            />
-
-            <label htmlFor="email" className="editcard-label">EMAIL:</label>
-            <input
-              type="email"
-              id="email"
-              className="editcard-input"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-
-            <div className="editcard-button-container">
-              <button 
-                className="update-profile-button"
-                onClick={handleUpdateProfile}
-                disabled={updating}
-              >
-                {updating ? 'Updating...' : 'Update Profile'}
-              </button>
+            <div className="kcq-field">
+              <label htmlFor="username" className="kcq-field-label">Username</label>
+              <input
+                type="text"
+                id="username"
+                className="kcq-input"
+                autoComplete="username"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+              />
             </div>
-          </>
-        )}
-      </div>
-    </div>
+            <div className="kcq-field">
+              <label htmlFor="phone" className="kcq-field-label">Phone number</label>
+              <input
+                type="tel"
+                id="phone"
+                className="kcq-input"
+                autoComplete="tel"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+              />
+            </div>
+            <div className="kcq-field set-field-wide">
+              <label htmlFor="email" className="kcq-field-label">Email</label>
+              <input
+                type="email"
+                id="email"
+                className="kcq-input"
+                autoComplete="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
+            </div>
+          </div>
+
+          <div className="set-card-foot">
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={handleUpdateProfile}
+              disabled={updating}
+            >
+              {updating ? 'Saving...' : 'Save changes'}
+            </button>
+          </div>
+        </>
+      )}
+    </section>
   );
 }
 

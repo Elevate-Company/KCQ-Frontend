@@ -1,199 +1,192 @@
 import React, { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import '../../css/manageticket/manageticket.css';
 import TicketCard from './ticketcard';
-import Navbar from '../navbar/navbar';
 import axios from 'axios';
-import { Pagination, Container, Spinner, Alert } from 'react-bootstrap';
+import { LuSearch, LuTicket, LuAlertCircle } from 'react-icons/lu';
+import { API_BASE_URL } from '../../config';
+import EmptyState from '../../components/ui/EmptyState';
+import { SkeletonRows } from '../../components/ui/Skeleton';
+import { TABLE_PAGE_SIZES, TableDisplayControls, TablePager } from '../../components/ui/TableControls';
 
-// Define theme colors for consistent design
-const THEME = {
-  primary: '#0a215a',  // Dark blue
-  secondary: '#071c4d', // Darker variant
-  accent: '#e8f0fe',
-  success: '#34a853',
-  danger: '#ea4335',
-  warning: '#fbbc04',
-  light: '#f8f9fa'
-};
+// Status filter options (same values as before; rendered as a segmented control)
+const FILTERS = [
+  { value: 'all', label: 'All' },
+  { value: 'upcoming', label: 'Upcoming' },
+  { value: 'completed', label: 'Completed' },
+  { value: 'cancelled', label: 'Cancelled' },
+];
+
+const COLUMN_COUNT = 6;
+const SORT_OPTIONS = [
+  { value: 'newest', label: 'Newest issued first' },
+  { value: 'oldest', label: 'Oldest issued first' },
+  { value: 'upcoming', label: 'Upcoming departures first' },
+];
+
+function matchesStatus(ticket, filter, now) {
+  if (filter === 'upcoming') {
+    return ticket.boarding_status === 'NOT_BOARDED' && Date.parse(ticket.trip?.departure_time) > now;
+  }
+  if (filter === 'completed') return ticket.boarding_status === 'BOARDED';
+  if (filter === 'cancelled') return ticket.boarding_status === 'CANCELLED';
+  return true;
+}
+
+function compareTickets(first, second, order, now) {
+  const firstIssued = Date.parse(first.created_at || first.issue_date) || 0;
+  const secondIssued = Date.parse(second.created_at || second.issue_date) || 0;
+  if (order === 'oldest') return firstIssued - secondIssued || first.id - second.id;
+  if (order === 'upcoming') {
+    const firstDeparture = Date.parse(first.trip?.departure_time);
+    const secondDeparture = Date.parse(second.trip?.departure_time);
+    const firstUpcoming = firstDeparture > now;
+    const secondUpcoming = secondDeparture > now;
+    if (firstUpcoming !== secondUpcoming) return Number(secondUpcoming) - Number(firstUpcoming);
+    if (firstUpcoming && firstDeparture !== secondDeparture) return firstDeparture - secondDeparture;
+  }
+  return secondIssued - firstIssued || second.id - first.id;
+}
 
 function ManageTickets() {
   const [tickets, setTickets] = useState([]);
-  const [filteredTickets, setFilteredTickets] = useState([]);
-  const [filter, setFilter] = useState('all');
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [sortOrder, setSortOrder] = useState('newest');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [currentPage, setCurrentPage] = useState(1);
-  const [itemsPerPage] = useState(3); // Show 3 tickets per page as requested
+  const [page, setPage] = useState(1);
+  const [itemsPerPage, setItemsPerPage] = useState(TABLE_PAGE_SIZES[0]);
+  const token = localStorage.getItem('accessToken');
+  const filter = searchParams.get('status') || 'all';
+  const searchQuery = searchParams.get('search') || '';
 
-  const apiUrl = process.env.REACT_APP_API_BASE_URL || 'http://127.0.0.1:8000';
+  useEffect(() => setPage(1), [filter, searchQuery]);
 
-  // Fetch tickets data on component mount
+  function setFilterParam(name, value) {
+    const params = new URLSearchParams(searchParams);
+    if (value) params.set(name, value);
+    else params.delete(name);
+    setSearchParams(params, { replace: true });
+  }
+
   useEffect(() => {
-    fetchTickets();
-  }, []);
+    const controller = new AbortController();
+    axios.get(`${API_BASE_URL}/api/tickets/`, {
+      headers: { Authorization: `Token ${token}` },
+      signal: controller.signal,
+    }).then(({ data }) => {
+      setTickets(data || []);
+    }).catch((failure) => {
+      if (controller.signal.aborted) return;
+      console.error('Error fetching tickets:', failure);
+      setError('Failed to fetch tickets.');
+    }).finally(() => {
+      if (!controller.signal.aborted) setLoading(false);
+    });
+    return () => controller.abort();
+  }, [token]);
 
-  // Filter tickets whenever filter or search query changes
-  useEffect(() => {
-    filterAndSearchTickets();
-  }, [filter, searchQuery, tickets]);
-
-  const fetchTickets = async () => {
-    setLoading(true);
-    const token = localStorage.getItem('accessToken');
-    
-    try {
-      const response = await axios.get(`${apiUrl}/api/tickets/`, {
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Token ${token}`,
-        },
-      });
-      
-      setTickets(response.data || []);
-      setLoading(false);
-    } catch (error) {
-      console.error('Error fetching tickets:', error);
-      setError('Failed to fetch tickets');
-      setLoading(false);
-    }
-  };
-
-  const filterAndSearchTickets = () => {
-    const currentDate = new Date();
-    
-    // First, filter based on status
-    let filtered = [];
-    if (filter === 'upcoming') {
-      filtered = tickets.filter(ticket => {
-        return ticket.boarding_status === 'NOT_BOARDED' && 
-               new Date(ticket.trip.departure_time) > currentDate;
-      });
-    } else if (filter === 'completed') {
-      filtered = tickets.filter(ticket => 
-        ticket.boarding_status === 'BOARDED'
-      );
-    } else if (filter === 'cancelled') {
-      filtered = tickets.filter(ticket => 
-        ticket.boarding_status === 'CANCELLED'
-      );
-    } else {
-      filtered = tickets;
-    }
-
-    // Then, filter by passenger name if search query exists
-    if (searchQuery.trim()) {
-      filtered = filtered.filter(ticket => 
-        ticket.passenger?.name.toLowerCase().includes(searchQuery.toLowerCase())
-      );
-    }
-
-    setFilteredTickets(filtered);
-    setCurrentPage(1); // Reset to first page on filter change
-  };
-
-  // Get current tickets for pagination
-  const indexOfLastItem = currentPage * itemsPerPage;
-  const indexOfFirstItem = indexOfLastItem - itemsPerPage;
-  const currentTickets = filteredTickets.slice(indexOfFirstItem, indexOfLastItem);
-  
-  // Calculate total pages
+  const now = Date.now();
+  const query = searchQuery.trim().toLowerCase();
+  const filteredTickets = tickets.filter((ticket) =>
+    matchesStatus(ticket, filter, now) &&
+    [ticket.passenger?.name || '', ticket.ticket_number || ''].some((field) => field.toLowerCase().includes(query))
+  ).sort((first, second) => compareTickets(first, second, sortOrder, now));
   const totalPages = Math.ceil(filteredTickets.length / itemsPerPage);
-
-  // Change page
-  const paginate = (pageNumber) => setCurrentPage(pageNumber);
-
-  // Previous and next page handlers
-  const goToPreviousPage = () => {
-    if (currentPage > 1) {
-      setCurrentPage(currentPage - 1);
-    }
-  };
-
-  const goToNextPage = () => {
-    if (currentPage < totalPages) {
-      setCurrentPage(currentPage + 1);
-    }
+  const currentPage = Math.min(page, totalPages || 1);
+  const currentTickets = filteredTickets.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
+  const isFiltered = filter !== 'all' || query !== '';
+  const clearFilters = () => {
+    setSearchParams({}, { replace: true });
   };
 
   if (error) {
     return (
-      <>
-        <Navbar />
-        <Container className="mt-5">
-          <Alert variant="danger">{error}</Alert>
-        </Container>
-      </>
+      <section className="kcq-card" aria-label="Tickets">
+        <TableDisplayControls sortLabel="Ticket order" sortOrder={sortOrder} sortOptions={SORT_OPTIONS}
+          onSort={setSortOrder} pageSize={itemsPerPage} onPageSize={setItemsPerPage} />
+        <div className="kcq-alert tone-bad" role="alert">
+          <LuAlertCircle size={16} strokeWidth={1.75} aria-hidden="true" />
+          <span>{error}</span>
+        </div>
+      </section>
     );
   }
 
   return (
     <>
-      <Navbar />
-      <Container className="py-4">
-        <div className="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4">
-          <h2 className="mb-3 mb-md-0" style={{ color: THEME.primary }}>Manage Tickets</h2>
-          <div className="d-flex flex-column flex-md-row">
-            <input 
-              type="text" 
-              className="form-control me-md-2 mb-2 mb-md-0" 
-              placeholder="Search passenger name..." 
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              style={{ maxWidth: "250px" }}
-            />
-            <select
-              className="form-select"
-              value={filter}
-              onChange={(e) => setFilter(e.target.value)}
-              style={{ maxWidth: "150px" }}
+      <div className="kcq-toolbar">
+        <div className="kcq-input-group tickets-search">
+          <LuSearch size={16} strokeWidth={1.75} aria-hidden="true" />
+          <input
+            type="search"
+            className="kcq-input"
+            placeholder="Search name, ticket or booking"
+            aria-label="Search by passenger name, ticket number or booking reference"
+            value={searchQuery}
+            onChange={(e) => setFilterParam('search', e.target.value)}
+          />
+        </div>
+        <div className="kcq-segmented" role="group" aria-label="Filter tickets by status">
+          {FILTERS.map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              aria-pressed={filter === option.value}
+              onClick={() => setFilterParam('status', option.value === 'all' ? '' : option.value)}
             >
-              <option value="all">All</option>
-              <option value="upcoming">Upcoming</option>
-              <option value="completed">Completed</option>
-              <option value="cancelled">Cancelled</option>
-            </select>
-          </div>
+              {option.label}
+            </button>
+          ))}
+        </div>
+        <div className="kcq-toolbar-spacer" />
+        <span className="tickets-hint">Click a status to update it</span>
+      </div>
+
+      <section className="kcq-card" aria-label="Tickets" aria-busy={loading}>
+        <TableDisplayControls sortLabel="Ticket order" sortOrder={sortOrder} sortOptions={SORT_OPTIONS}
+          onSort={(value) => { setSortOrder(value); setPage(1); }} pageSize={itemsPerPage}
+          onPageSize={(value) => { setItemsPerPage(value); setPage(1); }} />
+        <div className="kcq-table-wrap">
+          <table className="kcq-table tickets-table">
+            <thead>
+              <tr>
+                <th scope="col">Ticket #</th>
+                <th scope="col">Passenger</th>
+                <th scope="col">Trip</th>
+                <th scope="col">Boat</th>
+                <th scope="col">Boarding status</th>
+                <th scope="col"><span className="kcq-sr-only">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              {loading ? (
+                <SkeletonRows rows={Math.min(itemsPerPage, 10)} cols={COLUMN_COUNT} />
+              ) : (
+                currentTickets.map((ticket) => (
+                  <TicketCard key={ticket.id || ticket.ticket_number} ticket={ticket} />
+                ))
+              )}
+            </tbody>
+          </table>
         </div>
 
-        <div className="ticket-cards-container">
-          {currentTickets.length > 0 ? (
-            currentTickets.map((ticket) => (
-              <TicketCard key={ticket.id || ticket.ticket_number} ticket={ticket} />
-            ))
-          ) : (
-            <div className="text-center p-5 bg-light rounded">
-              <p className="mb-0">No tickets found. Try adjusting your search or filter.</p>
-            </div>
-          )}
-        </div>
-
-        {filteredTickets.length > 0 && totalPages > 1 && (
-          <div className="d-flex justify-content-center mt-4">
-            <Pagination>
-              <Pagination.Prev
-                onClick={goToPreviousPage}
-                disabled={currentPage === 1}
-              />
-              
-              {[...Array(totalPages)].map((_, index) => (
-                <Pagination.Item 
-                  key={index + 1} 
-                  active={index + 1 === currentPage}
-                  onClick={() => paginate(index + 1)}
-                >
-                  {index + 1}
-                </Pagination.Item>
-              ))}
-              
-              <Pagination.Next
-                onClick={goToNextPage}
-                disabled={currentPage === totalPages}
-              />
-            </Pagination>
-          </div>
+        {!loading && currentTickets.length === 0 && (
+          <EmptyState
+            icon={LuTicket}
+            title="No tickets found"
+            text="Issued tickets appear here. Try adjusting your search or filter."
+            action={isFiltered ? (
+              <button type="button" className="btn btn-outline btn-sm" onClick={clearFilters}>
+                Clear filters
+              </button>
+            ) : null}
+          />
         )}
-      </Container>
+
+        <TablePager label="Ticket pages" page={currentPage} pageSize={itemsPerPage}
+          total={filteredTickets.length} onPageChange={setPage} />
+      </section>
     </>
   );
 }

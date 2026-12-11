@@ -1,201 +1,177 @@
-.details-table tr {
-  border-bottom: 1px solid #f5f5f5;
-}
+/* ==========================================================================
+   Ticket Details (/ticket-details/:ticketNumber)
+   Screen-scoped (.tkd-*) only. Cards, badges, buttons and .kcq-dl come from
+   css/theme.css; this file loads before theme.css, so overrides of theme
+   classes use one extra class of specificity.
+   ========================================================================== */
 
-.details-table td {
-  padding: 10px 0;
-}
-
-.view-details-button-managetrip {
-  background-color: rgb(228, 228, 228);
-  border: none;
-  border-radius: 25px;
-  color: #091057;
-  padding: 5px 10px;
-  font-size: 12px;
-  cursor: pointer;
-  width: 150px;
-  text-align: center;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
-}
-
-.view-details-button-managetrip:hover {
-  background-color: #e2e3e5;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
-}
-
-h1 {
-  color: #091057;
-}
-
-.card {
-  border-radius: 8px;
-  overflow: hidden;
-  border: none;
-}
-
-.card-header {
-  background-color: white;
-  border-bottom: none;
-}
-
-.shadow-sm {
-  box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075) !important;
-}
-
-/* Style for the row separators */
-.details-table tr:not(:last-child) {
-  border-bottom: 1px solid #f5f5f5;
-}
-
-/* Improve spacing */
-.details-table td {
-  padding: 12px 8px;
-}
-
-.details-table td:first-child {
-  padding-left: 0;
-}
-
-.details-table td:last-child {
-  padding-right: 0;
-}
-
-.compact-qrcode {
-  max-width: 150px;
-}
-
-.details-column {
-  max-width: 350px;
-  word-wrap: break-word;
-}
-
-/* Route display styling */
-.route-display {
-  margin: 15px 0;
-}
-
-.route-line {
-  height: 2px;
-  background-color: #0a215a;
-  width: 60px;
-  display: inline-block;
-  position: relative;
-}
-
-/* Route detail styling */
-.route-detail-container {
-  position: relative;
-}
-
-.route-detail-item {
+/* ---------- Summary header: QR + passenger + route ---------- */
+.tkd-summary {
   display: flex;
-  margin-bottom: 20px;
-  align-items: flex-start;
+  align-items: center;
+  gap: 24px;
+  padding: 20px;
 }
 
-.route-detail-icon {
+.tkd-qr {
+  flex: none;
   display: flex;
   flex-direction: column;
   align-items: center;
-  margin-right: 15px;
+  gap: 4px;
+  padding: 10px 10px 8px;
+  background: var(--popover);
+  border: 1px solid var(--border);
+  border-radius: var(--r-tile);
 }
 
-.icon-circle {
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  color: white;
-}
-
-.icon-circle.origin {
-  background-color: #0a215a;
-}
-
-.icon-circle.destination {
-  background-color: #34a853;
-}
-
-.route-detail-icon .route-line {
-  width: 2px;
-  height: 40px;
-  background-color: #0a215a;
-  margin: 5px 0;
-}
-
-.route-detail-text small {
+.tkd-qr svg {
   display: block;
-  margin-bottom: 2px;
 }
 
-/* Time display styling */
-.time-display {
+.tkd-qr-no {
+  max-width: 120px;
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  line-height: 16px;
+  color: var(--ink-soft);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.tkd-summary-body {
+  flex: 1;
+  min-width: 0;
   display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tkd-summary-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  min-width: 0;
+}
+
+.tkd-summary-title .kcq-section-title {
+  overflow-wrap: anywhere;
+}
+
+.tkd-route {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.tkd-route svg {
+  flex: none;
+  color: var(--ink-muted);
+}
+
+.tkd-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.tkd-facts li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tkd-facts svg {
+  flex: none;
+  color: var(--ink-muted);
+}
+
+.tkd-summary .tkd-skel-qr {
+  flex: none;
+  border-radius: var(--r-tile);
+}
+
+/* ---------- Information cards ---------- */
+.tkd-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  align-items: start;
+}
+
+/* Ticket information is the longest list: it spans both rows on the left */
+.tkd-grid > .tkd-card-ticket {
+  grid-row: span 2;
+}
+
+.tkd-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px;
+}
+
+.tkd-card .kcq-dl {
   align-items: center;
 }
 
-.duration-display {
-  border-top: 1px solid #dee2e6;
-  padding-top: 15px;
-  width: 50%;
+.tkd-card .kcq-dl dd.tkd-ok {
+  color: var(--success);
 }
 
-/* Responsive print styling */
-@media print {
-  body {
-    margin: 0;
-    padding: 0;
-    background-color: white;
+/* ---------- Responsive ---------- */
+@media (max-width: 860px) {
+  .tkd-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
-  
-  .navbar, 
-  .footer,
-  button:not(.print-button) {
+
+  .tkd-grid > .tkd-card-ticket {
+    grid-row: auto;
+  }
+}
+
+@media (max-width: 560px) {
+  .tkd-summary {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+/* ---------- Print (Print button → window.print) ----------
+   theme.css already hides the sidebar, top bar and toasts. */
+@media print {
+  .tkd-no-print {
     display: none !important;
   }
-  
-  .container {
-    width: 100%;
-    max-width: 100%;
-    padding: 0;
-    margin: 0;
+
+  .kcq-card.tkd-summary,
+  .kcq-card.tkd-card {
+    box-shadow: none;
+    break-inside: avoid;
   }
-  
-  .card {
-    box-shadow: none !important;
-    border: 1px solid #dee2e6 !important;
+
+  .tkd-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
   }
-  
-  .card-header {
-    border-bottom: 1px solid #dee2e6 !important;
+
+  .tkd-grid > .tkd-card-ticket {
+    grid-row: span 2;
+  }
+
+  .tkd-summary {
+    flex-direction: row;
+    align-items: center;
   }
 }
-
-/* Responsive adjustments */
-@media (max-width: 768px) {
-  .ticket-header {
-    text-align: center;
-  }
-  
-  .route-line {
-    width: 40px;
-  }
-  
-  .route-detail-container {
-    margin-bottom: 20px;
-  }
-  
-  .schedule-container {
-    margin-top: 20px;
-  }
-}
-
-/* Status badge styling */
-.status-badge {
-  text-transform: uppercase;
-  font-weight: 500;
-  letter-spacing: 0.5px;
-} 

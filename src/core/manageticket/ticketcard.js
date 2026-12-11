@@ -1,24 +1,27 @@
-import React, { useState } from 'react';
-import 'bootstrap/dist/css/bootstrap.min.css';
+import React, { useState, useId } from 'react';
 import '../../css/manageticket/ticketcard.css';
-// Replace boat logo with Font Awesome icon
-// import boatLogo from '../../assets/boatlogo.png';
 import { Modal, Button, Form } from 'react-bootstrap';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { toast } from 'react-toastify';
+import {
+  LuArrowRight,
+  LuArmchair,
+  LuChevronDown,
+  LuLoader2,
+  LuLock,
+  LuTrash2,
+} from 'react-icons/lu';
+import { API_BASE_URL } from '../../config';
+import StatusBadge, { statusLabel, statusTone } from '../../components/ui/StatusBadge';
+import { formatDate, formatTime } from '../../utils/format';
 
-// Define theme colors to match the design
-const THEME = {
-  primary: '#0a215a',  // Dark blue
-  secondary: '#071c4d', // Darker variant
-  accent: '#e8f0fe',
-  success: '#34a853',
-  danger: '#ea4335',
-  warning: '#fbbc04',
-  light: '#f8f9fa'
-};
+const ICON = { size: 16, strokeWidth: 1.75, 'aria-hidden': true };
 
+/**
+ * One row of the Manage Tickets table (renders a <tr>), plus its delete and
+ * "Update boarding status" dialogs.
+ */
 function TicketCard({ ticket }) {
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [showStatusModal, setShowStatusModal] = useState(false);
@@ -27,51 +30,52 @@ function TicketCard({ ticket }) {
   const [currentStatus, setCurrentStatus] = useState(ticket?.boarding_status || 'NOT_BOARDED');
   const [selectedStatus, setSelectedStatus] = useState('');
   const navigate = useNavigate();
-  const apiUrl = process.env.REACT_APP_API_BASE_URL || 'http://127.0.0.1:8000';
+  const uid = useId();
+  const apiUrl = API_BASE_URL;
 
-  const handleDelete = () => {
-    console.log('Deleting ticket with reason:', reason);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
+
+  const closeDeleteModal = () => {
     setShowDeleteModal(false);
+    setReason('');
+    setDeleteError('');
   };
 
-  const handleViewDetails = (ticketNumber) => {
-    navigate(`/ticket-details/${ticketNumber}`);
-  };
-
-  // Format departure time for display
-  const formatDateTime = (dateTimeStr) => {
-    if (!dateTimeStr) return { date: 'N/A', time: 'N/A' };
-    const dateTime = new Date(dateTimeStr);
-    const date = dateTime.toLocaleDateString('en-PH', { 
-      year: 'numeric', month: 'short', day: 'numeric',
-      timeZone: 'Asia/Manila' 
-    });
-    const time = dateTime.toLocaleTimeString('en-PH', { 
-      hour: '2-digit', minute: '2-digit',
-      timeZone: 'Asia/Manila'
-    });
-    return { date, time };
-  };
-
-  // Quick status check for badge color
-  const getBadgeClass = (status) => {
-    switch(status) {
-      case 'BOARDED':
-        return 'badge bg-success';
-      case 'CHECKED_IN':
-        return 'badge bg-primary';
-      case 'CANCELLED':
-        return 'badge bg-danger';
-      case 'NOT_BOARDED':
-      default:
-        return 'badge bg-warning';
+  // The server does not delete tickets (they are sales records): it logs the
+  // request with the reason, and an administrator deletes it from Django admin.
+  const handleDelete = async (e) => {
+    if (e) e.preventDefault();
+    if (deleting) return;
+    if (!reason.trim()) {
+      setDeleteError('Enter a reason for deleting this ticket.');
+      return;
+    }
+    setDeleting(true);
+    setDeleteError('');
+    try {
+      const token = localStorage.getItem('accessToken');
+      const response = await axios.delete(`${apiUrl}/api/tickets/${encodeURIComponent(ticket.ticket_number)}/`, {
+        data: { reason: reason.trim() },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Token ${token}`,
+        },
+      });
+      toast.info(response.data?.detail || 'Delete request has been logged for admin review');
+      closeDeleteModal();
+    } catch (error) {
+      console.error('Error requesting ticket deletion:', error);
+      setDeleteError(error.response?.data?.detail || 'Could not send the delete request. Try again.');
+    } finally {
+      setDeleting(false);
     }
   };
 
-  // Format status for display (replace underscores with spaces and capitalize)
-  const formatStatus = (status) => {
-    if (!status) return 'N/A';
-    return status.replace(/_/g, ' ');
+  // Format departure time for display (Asia/Manila)
+  const formatDateTime = (dateTimeStr) => {
+    if (!dateTimeStr) return { date: 'N/A', time: 'N/A' };
+    return { date: formatDate(dateTimeStr), time: formatTime(dateTimeStr) };
   };
 
   // Open the status modal and set the initially selected status
@@ -86,27 +90,28 @@ function TicketCard({ ticket }) {
       setShowStatusModal(false);
       return;
     }
-    
+
     // Don't allow changing from BOARDED to any other status
     if (currentStatus === 'BOARDED' && selectedStatus !== 'BOARDED') {
       toast.error('Cannot change status once BOARDED');
       setShowStatusModal(false);
       return;
     }
-    
-    // Only allow changing from NOT_BOARDED to CANCELLED, not to BOARDED manually
-    if (currentStatus === 'NOT_BOARDED' && selectedStatus === 'BOARDED') {
+
+    // BOARDED is only ever set by scanning the ticket, from any starting status
+    // (the server enforces this too).
+    if (selectedStatus === 'BOARDED') {
       toast.error('Boarding must be done via ticket scan only');
       setShowStatusModal(false);
       return;
     }
-    
+
     setLoading(true);
     const token = localStorage.getItem('accessToken');
-    
+
     try {
-      await axios.patch(`${apiUrl}/api/passengers/${ticket.passenger.id}/update-ticket-boarding-status/`, 
-        { 
+      await axios.patch(`${apiUrl}/api/passengers/${ticket.passenger.id}/update-ticket-boarding-status/`,
+        {
           boarding_status: selectedStatus,
           ticket_number: ticket.ticket_number
         },
@@ -117,7 +122,7 @@ function TicketCard({ ticket }) {
           },
         }
       );
-      
+
       setCurrentStatus(selectedStatus);
       setShowStatusModal(false);
       toast.success('Boarding status updated successfully');
@@ -137,232 +142,253 @@ function TicketCard({ ticket }) {
     passenger,
     seat_number,
   } = ticket;
-  
+  const detailsPath = `/ticket-details/${encodeURIComponent(ticket_number)}`;
+  const handleRowClick = (event) => {
+    if (!event.target.closest('a, button')) navigate(detailsPath);
+  };
+
   const destination = trip?.destination || 'N/A';
   const origin = trip?.origin || 'N/A';
   const customer = passenger?.name || 'N/A';
   const capacity = trip?.available_seats || 'N/A';
   const ferryBoat = trip?.ferry_boat || 'N/A';
   const typeBoat = typeof ferryBoat === 'object' ? (ferryBoat.name || ferryBoat.slug || 'N/A') : ferryBoat;
-  
+
   // Format trip time
   const departureInfo = trip?.departure_time ? formatDateTime(trip.departure_time) : { date: 'N/A', time: 'N/A' };
   const arrivalInfo = trip?.arrival_time ? formatDateTime(trip.arrival_time) : { date: 'N/A', time: 'N/A' };
 
+  const isLocked = currentStatus === 'BOARDED';
+  const currentLabel = statusLabel(currentStatus);
+
+  // BOARDED is only set by the scanner, so it is never selectable here, and
+  // nothing can change once a ticket is BOARDED.
+  const statusOptions = [
+    {
+      value: 'NOT_BOARDED',
+      id: `${uid}-status-not-boarded`,
+      note: 'Passenger has not boarded yet.',
+      disabled: currentStatus === 'BOARDED',
+    },
+    {
+      value: 'BOARDED',
+      id: `${uid}-status-boarded`,
+      note: 'Set only by scanning the ticket at the gate.',
+      disabled: true,
+    },
+    {
+      value: 'CANCELLED',
+      id: `${uid}-status-cancelled`,
+      note: 'The ticket can no longer be used for boarding.',
+      disabled: currentStatus === 'BOARDED',
+    },
+  ];
+
   return (
-    <div className="ticket-card mb-3">
-      <div className="card shadow-sm">
-        <div className="card-body p-3">
-          <div className="row align-items-center">
-            {/* Logo column */}
-            <div className="col-md-1 d-flex align-items-center justify-content-center mb-2 mb-md-0">
-              <i className="fas fa-ship" style={{ fontSize: "30px", color: THEME.primary }}></i>
-            </div>
-            
-            {/* Trip info column */}
-            <div className="col-md-3 mb-2 mb-md-0">
-              <div className="d-flex flex-column">
-                <h6 className="mb-1 text-muted">Route</h6>
-                <p className="mb-1 fw-bold">
-                  <span>{origin}</span>
-                  <i className="fas fa-arrow-right mx-1"></i>
-                  <span>{destination}</span>
-                </p>
-                <div className="d-flex flex-wrap align-items-center mt-1">
-                  <div className="d-flex align-items-center me-2 mb-1">
-                    <i className="fas fa-calendar-alt me-1 text-muted"></i>
-                    <span className="small text-muted">{departureInfo.date}</span>
-                  </div>
-                  <div className="d-flex align-items-center mb-1">
-                    <i className="fas fa-clock me-1 text-muted"></i>
-                    <span className="small text-muted">{departureInfo.time}</span>
-                  </div>
-                </div>
-                {trip?.arrival_time && (
-                  <div className="d-flex align-items-center mt-1">
-                    <i className="fas fa-ship me-1 text-success"></i>
-                    <span className="small">Arrival: {arrivalInfo.time} ({arrivalInfo.date})</span>
-                  </div>
-                )}
-              </div>
-            </div>
-            
-            {/* Passenger info column */}
-            <div className="col-md-3 mb-2 mb-md-0">
-              <div className="d-flex flex-column">
-                <h6 className="mb-1 text-muted">Passenger</h6>
-                <p className="mb-0 fw-bold">{customer}</p>
-                <div className="d-flex align-items-center mt-1">
-                  <span className="ticket-number-badge me-2">
-                    #{ticket_number}
-                  </span>
-                  <span className="seat-badge">
-                    <i className="fas fa-chair me-1"></i> {seat_number || 'N/A'}
-                  </span>
-                </div>
-              </div>
-            </div>
-            
-            {/* Boat info column */}
-            <div className="col-md-2 mb-2 mb-md-0">
-              <div className="d-flex flex-column">
-                <h6 className="mb-1 text-muted">Boat</h6>
-                <p className="mb-0 fw-bold">{typeBoat}</p>
-                <span className="capacity-badge mt-1">
-                  <i className="fas fa-users me-1"></i> {capacity} seats
-                </span>
-              </div>
-            </div>
-            
-            {/* Status column */}
-            <div className="col-6 col-md-1 mb-2 mb-md-0">
-              <div className="d-flex flex-column align-items-start">
-                <h6 className="mb-1 text-muted">Status</h6>
-                <button 
-                  className="status-button"
-                  onClick={openStatusModal}
-                  disabled={loading}
-                >
-                  <span className={getBadgeClass(currentStatus)}>
-                    {formatStatus(currentStatus)}
-                  </span>
-                </button>
-              </div>
-            </div>
-            
-            {/* Actions column */}
-            <div className="col-6 col-md-2 d-flex align-items-center justify-content-end">
-              <button
-                type="button"
-                className="trash-button-ticketcard me-2"
-                onClick={() => {
-                  setShowDeleteModal(true);
-                }}
-                title="Delete Ticket"
-              >
-                <i className="fas fa-trash"></i>
-              </button>
-              <button
-                type="button"
-                className="view-details-button-ticketcard"
-                onClick={() => handleViewDetails(ticket_number)}
-              >
-                View Details
-              </button>
-            </div>
+    <>
+      <tr className="tickets-row is-clickable" onClick={handleRowClick}>
+        <td className="kcq-cell-strong">
+          <Link className="tickets-no" to={detailsPath}>{ticket_number}</Link>
+        </td>
+
+        <td>
+          <div className="tickets-stack">
+            <span className="kcq-strong">{customer}</span>
+            <span className="tickets-meta">
+              <LuArmchair size={14} strokeWidth={1.75} aria-hidden="true" />
+              Seat {seat_number || 'N/A'}
+            </span>
           </div>
-        </div>
-      </div>
+        </td>
+
+        <td>
+          <div className="tickets-stack">
+            <span className="tickets-route">
+              <span>{origin}</span>
+              <LuArrowRight size={14} strokeWidth={1.75} aria-hidden="true" />
+              <span className="kcq-sr-only">to</span>
+              <span>{destination}</span>
+            </span>
+            <span className="tickets-meta">{departureInfo.date} · {departureInfo.time}</span>
+            {trip?.arrival_time && (
+              <span className="tickets-meta">Arrives {arrivalInfo.time} ({arrivalInfo.date})</span>
+            )}
+          </div>
+        </td>
+
+        <td>
+          <div className="tickets-stack">
+            <span className="tickets-boat">{typeBoat}</span>
+            <span className="tickets-meta">{capacity} seats</span>
+          </div>
+        </td>
+
+        <td>
+          <button
+            type="button"
+            className={`kcq-badge tone-${statusTone(currentStatus)} tickets-status`}
+            onClick={openStatusModal}
+            disabled={loading}
+            aria-haspopup="dialog"
+            aria-label={`${currentLabel}. Update boarding status`}
+            title={isLocked ? 'Boarding status is locked once boarded' : 'Update boarding status'}
+          >
+            <span className="kcq-badge-dot" aria-hidden="true" />
+            {currentLabel}
+            {isLocked ? (
+              <LuLock size={12} strokeWidth={1.75} aria-hidden="true" />
+            ) : (
+              <LuChevronDown size={14} strokeWidth={1.75} aria-hidden="true" />
+            )}
+          </button>
+        </td>
+
+        <td className="tickets-actions-cell">
+          <div className="tickets-actions">
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm btn-icon tickets-delete"
+              onClick={() => {
+                setShowDeleteModal(true);
+              }}
+              aria-label={`Delete ticket ${ticket_number}`}
+              title="Delete ticket"
+            >
+              <LuTrash2 {...ICON} />
+            </button>
+          </div>
+        </td>
+      </tr>
 
       {/* Delete Modal */}
-      <Modal show={showDeleteModal} onHide={() => setShowDeleteModal(false)}>
+      <Modal
+        show={showDeleteModal}
+        onHide={closeDeleteModal}
+        centered
+        aria-labelledby={`${uid}-delete-title`}
+      >
         <Modal.Header closeButton>
-          <Modal.Title>Delete Ticket</Modal.Title>
+          <div className="kcq-dialog-head">
+            <span className="kcq-icon-tile tone-bad" aria-hidden="true">
+              <LuTrash2 size={18} strokeWidth={1.75} />
+            </span>
+            <div>
+              <Modal.Title as="h2" id={`${uid}-delete-title`}>Request ticket deletion?</Modal.Title>
+              <p>Ticket <span className="kcq-strong">{ticket_number}</span></p>
+            </div>
+          </div>
         </Modal.Header>
         <Modal.Body>
-          <Form>
-            <Form.Group controlId="reason">
+          <p className="kcq-help">
+            An administrator reviews the request before the ticket is deleted. To stop the
+            ticket being used now, set its status to Cancelled.
+          </p>
+          <Form id={`${uid}-delete-form`} onSubmit={handleDelete} noValidate>
+            <Form.Group controlId={`${uid}-reason`}>
               <Form.Label>Reason for deletion</Form.Label>
               <Form.Control
                 type="text"
-                placeholder="Enter reason"
+                placeholder="e.g. Wrong passenger selected"
                 value={reason}
-                onChange={(e) => setReason(e.target.value)}
+                onChange={(e) => { setReason(e.target.value); if (deleteError) setDeleteError(''); }}
+                isInvalid={Boolean(deleteError)}
+                aria-describedby={deleteError ? `${uid}-reason-error` : undefined}
+                autoFocus
               />
+              <Form.Control.Feedback type="invalid" id={`${uid}-reason-error`} role="alert">
+                {deleteError}
+              </Form.Control.Feedback>
             </Form.Group>
           </Form>
         </Modal.Body>
         <Modal.Footer>
-          <Button variant="secondary" onClick={() => setShowDeleteModal(false)}>
+          <Button variant="outline" onClick={closeDeleteModal} disabled={deleting}>
             Cancel
           </Button>
-          <Button variant="danger" onClick={handleDelete}>
-            Delete
+          <Button variant="danger" type="submit" form={`${uid}-delete-form`} disabled={deleting}>
+            {deleting && <LuLoader2 className="kcq-spinner" {...ICON} />}
+            {deleting ? 'Sending…' : 'Send delete request'}
           </Button>
         </Modal.Footer>
       </Modal>
 
       {/* Status Update Modal */}
-      <Modal show={showStatusModal} onHide={() => setShowStatusModal(false)} centered>
-        <Modal.Header closeButton style={{ backgroundColor: THEME.primary, color: 'white' }}>
-          <Modal.Title>Update Boarding Status</Modal.Title>
+      <Modal
+        show={showStatusModal}
+        onHide={() => setShowStatusModal(false)}
+        centered
+        aria-labelledby={`${uid}-status-title`}
+      >
+        <Modal.Header closeButton>
+          <div className="kcq-dialog-head">
+            <div>
+              <Modal.Title as="h2" id={`${uid}-status-title`}>Update boarding status</Modal.Title>
+              <p>
+                <span className="kcq-strong">{ticket_number}</span> · {customer} · {origin} → {destination}
+              </p>
+            </div>
+          </div>
         </Modal.Header>
         <Modal.Body>
-          <p>Ticket: <strong>{ticket_number}</strong></p>
-          <p>Passenger: <strong>{customer}</strong></p>
-          <Form>
-            <Form.Group controlId="boardingStatus">
-              <Form.Label>Select new status:</Form.Label>
-              <div className="status-options">
-                <div className={`status-option ${selectedStatus === 'NOT_BOARDED' ? 'selected' : ''}`}>
-                  <Form.Check
-                    type="radio"
-                    id="status-not-boarded"
-                    name="boardingStatus"
-                    checked={selectedStatus === 'NOT_BOARDED'}
-                    onChange={() => setSelectedStatus('NOT_BOARDED')}
-                    disabled={currentStatus === 'BOARDED'}
-                  />
-                  <label htmlFor="status-not-boarded" className="ms-2">
-                    <span className="badge bg-warning">NOT BOARDED</span>
+          <Form onSubmit={(e) => e.preventDefault()}>
+            <fieldset className="tkb-options">
+              <legend className="kcq-sr-only">Select new status</legend>
+              {statusOptions.map((option) => {
+                const checked = selectedStatus === option.value;
+                const optionClass = [
+                  'tkb-option',
+                  checked ? 'is-selected' : '',
+                  option.disabled ? 'is-disabled' : '',
+                ].filter(Boolean).join(' ');
+                return (
+                  <label key={option.value} htmlFor={option.id} className={optionClass}>
+                    <input
+                      type="radio"
+                      id={option.id}
+                      name="boardingStatus"
+                      className="tkb-radio"
+                      checked={checked}
+                      onChange={() => setSelectedStatus(option.value)}
+                      disabled={option.disabled}
+                    />
+                    <span className="tkb-option-text">
+                      <StatusBadge status={option.value} />
+                      <span className="tkb-option-note">{option.note}</span>
+                    </span>
+                    {option.disabled && (
+                      <LuLock size={16} strokeWidth={1.75} className="tkb-lock" aria-hidden="true" />
+                    )}
                   </label>
-                </div>
-                <div className={`status-option ${selectedStatus === 'BOARDED' ? 'selected' : ''}`}>
-                  <Form.Check
-                    type="radio"
-                    id="status-boarded"
-                    name="boardingStatus"
-                    checked={selectedStatus === 'BOARDED'}
-                    onChange={() => setSelectedStatus('BOARDED')}
-                    disabled={currentStatus === 'NOT_BOARDED'}
-                  />
-                  <label htmlFor="status-boarded" className="ms-2">
-                    <span className="badge bg-success">BOARDED</span>
-                  </label>
-                </div>
-                <div className={`status-option ${selectedStatus === 'CANCELLED' ? 'selected' : ''}`}>
-                  <Form.Check
-                    type="radio"
-                    id="status-cancelled"
-                    name="boardingStatus"
-                    checked={selectedStatus === 'CANCELLED'}
-                    onChange={() => setSelectedStatus('CANCELLED')}
-                    disabled={currentStatus === 'BOARDED'}
-                  />
-                  <label htmlFor="status-cancelled" className="ms-2">
-                    <span className="badge bg-danger">CANCELLED</span>
-                  </label>
-                </div>
-              </div>
-            </Form.Group>
+                );
+              })}
+            </fieldset>
           </Form>
         </Modal.Body>
         <Modal.Footer>
-          <Button 
-            variant="secondary" 
+          <Button
+            variant="outline"
             onClick={() => setShowStatusModal(false)}
             disabled={loading}
           >
             Cancel
           </Button>
-          <Button 
-            variant="primary" 
+          <Button
+            variant="primary"
             onClick={updateBoardingStatus}
             disabled={loading || currentStatus === selectedStatus}
-            style={{ backgroundColor: THEME.primary, borderColor: THEME.primary }}
           >
             {loading ? (
               <>
-                <span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+                <LuLoader2 size={16} strokeWidth={1.75} className="kcq-spinner" aria-hidden="true" />
                 Updating...
               </>
             ) : (
-              'Update Status'
+              'Update status'
             )}
           </Button>
         </Modal.Footer>
       </Modal>
-    </div>
+    </>
   );
 }
 

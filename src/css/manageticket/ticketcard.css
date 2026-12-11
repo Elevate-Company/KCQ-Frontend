@@ -1,305 +1,160 @@
-.empty-card-ticketcard {
-    box-shadow: 0px 4px 8px rgba(0, 0, 0, 0.1);
-    border: none;
-    margin: 20px auto;
-    width: 100%;
-    max-width: 1350px;
-    padding: 10px 15px;
-    border-radius: 10px;
-    height: auto;
+/* ==========================================================================
+   Manage Tickets: table row (ticketcard.js) + "Update boarding status" dialog
+   Screen-scoped (.tickets-*, .tkb-*) only. This file loads before theme.css,
+   so overrides of theme classes use one extra class of specificity.
+   ========================================================================== */
+
+/* ---------- Row cells ---------- */
+.tickets-no {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
 }
 
-.card-body-ticketcard {
-    width: 100%;
-    padding: 0;
+.tickets-row .tickets-no:hover,
+.tickets-row .tickets-no:focus-visible { color: var(--primary); text-decoration: underline; }
+
+.tickets-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  line-height: 18px;
 }
 
-.table {
-    width: 100%;
-    margin-bottom: 1rem;
-    color: #212529;
-    border-collapse: collapse; /* Ensure borders are collapsed */
+.tickets-route {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  color: var(--ink);
 }
 
-.table-bordered {
-    border: 1px solid #dee2e6;
+.tickets-route svg {
+  flex: none;
+  color: var(--ink-muted);
 }
 
-.table-bordered th,
-.table-bordered td {
-    border: 1px solid #dee2e6;
-    text-align: center; /* Center the content of the table cells */
-    vertical-align: middle; /* Center the content vertically */
+.tickets-boat {
+  color: var(--ink);
 }
 
-.table-bordered th {
-    background-color: #131a6b; /* Set the background color */
-    color: white; /* Set the text color */
+.tickets-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--fs-xs);
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
 }
 
-.boat-logo-ticketcard {
-    width: 30px;
-    height: auto;
-    display: block;
-    margin: auto;
+.tickets-meta svg {
+  flex: none;
 }
 
-.trash-button-ticketcard {
-    background: none;
-    border: none;
-    color: #0a215a;
-    font-size: 14px;
-    cursor: pointer;
-    padding: 0;
-    transition: color 0.2s;
+/* Clickable status badge (opens the boarding dialog) */
+.tickets-row .tickets-status {
+  height: 24px;
+  padding: 0 6px 0 8px;
 }
 
-.trash-button-ticketcard:hover {
-    color: #dc3545;
+.tickets-row .tickets-status:disabled {
+  opacity: .6;
+  cursor: progress;
 }
 
-.view-details-button-ticketcard {
-    background-color: #e6e9f0;
-    border: none;
-    border-radius: 25px;
-    color: #0a215a;
-    padding: 5px 15px;
-    font-size: 12px;
-    cursor: pointer;
-    width: 120px;
-    text-align: center;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
-    transition: all 0.2s ease;
+/* Delete action */
+.tickets-actions-cell {
+  width: 1%;
+  white-space: nowrap;
 }
 
-.view-details-button-ticketcard:hover {
-    background-color: #0a215a;
-    color: white;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+.tickets-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 2px;
 }
 
-.ticket-list {
-    overflow-x: auto; /* Enable horizontal scrolling */
+.tickets-actions .tickets-delete {
+  color: var(--ink-muted);
 }
 
-/* Mobile view handling */
-@media (max-width: 768px) {
-    .ticket-list {
-        overflow-x: auto; /* Enable horizontal scrolling on mobile view */
-    }
+.tickets-actions .tickets-delete:hover,
+.tickets-actions .tickets-delete:active {
+  background: var(--danger-subtle);
+  color: var(--danger);
 }
 
-/* New ticket card styles */
-.ticket-card {
-    margin-bottom: 15px;
-    transition: transform 0.3s ease;
+/* ---------- "Update boarding status" dialog ---------- */
+.tkb-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 
-.ticket-card:hover {
-    transform: translateY(-3px);
+.tkb-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-tile);
+  background: var(--popover);
+  box-shadow: var(--shadow-soft);
+  cursor: pointer;
+  transition: border-color .15s, background-color .15s, box-shadow .15s;
 }
 
-.ticket-card .card {
-    border: none;
-    border-radius: 8px;
-    transition: all 0.3s ease;
-    background-color: #ffffff;
+.tkb-option:hover {
+  background: var(--wash);
 }
 
-.ticket-card h6 {
-    font-size: 0.8rem;
-    color: #6c757d;
-    font-weight: 600;
+.tkb-option.is-selected {
+  border-color: var(--primary);
+  background: var(--primary-subtle);
+  box-shadow: 0 0 0 1px var(--primary);
 }
 
-.ticket-card p {
-    font-size: 0.9rem;
-    color: #212529;
+.tkb-option.is-disabled {
+  opacity: .6;
+  cursor: not-allowed;
 }
 
-.ticket-card .fa-arrow-right {
-    font-size: 0.75rem;
-    color: #0a215a;
+.tkb-option.is-disabled:hover {
+  background: var(--popover);
 }
 
-/* Badge styles */
-.ticket-number-badge {
-    display: inline-block;
-    background-color: #0a215a;
-    color: white;
-    border-radius: 4px;
-    padding: 2px 8px;
-    font-size: 0.75rem;
+.tkb-radio {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  border-radius: 50%;
+  accent-color: var(--primary);
+  cursor: inherit;
 }
 
-.seat-badge {
-    display: inline-block;
-    background-color: #e6e9f0;
-    color: #0a215a;
-    border-radius: 4px;
-    padding: 2px 8px;
-    font-size: 0.75rem;
+.tkb-option-text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
 }
 
-.capacity-badge {
-    display: inline-block;
-    background-color: #e6e9f0;
-    color: #0a215a;
-    border-radius: 4px;
-    padding: 2px 8px;
-    font-size: 0.75rem;
+.tkb-option-note {
+  font-size: var(--fs-sm);
+  color: var(--ink-muted);
 }
 
-/* Status dropdown styling */
-.status-dropdown .dropdown-toggle {
-    background: none;
-    border: none;
-    padding: 0;
-    box-shadow: none !important;
-}
-
-.status-dropdown .dropdown-toggle::after {
-    display: none;
-}
-
-.status-dropdown .dropdown-toggle:hover {
-    opacity: 0.9;
-}
-
-.status-dropdown .dropdown-menu {
-    min-width: 150px;
-    box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15);
-    border: none;
-    border-radius: 0.25rem;
-}
-
-.status-dropdown .dropdown-item {
-    font-size: 0.85rem;
-    padding: 0.5rem 1rem;
-}
-
-.status-dropdown .dropdown-item:hover {
-    background-color: #f8f9fa;
-}
-
-.status-dropdown .dropdown-item:active {
-    background-color: #0a215a;
-}
-
-/* Status button styling */
-.status-button {
-    background: none;
-    border: none;
-    padding: 0;
-    cursor: pointer;
-    transition: transform 0.2s;
-}
-
-.status-button:hover {
-    transform: scale(1.05);
-}
-
-.status-button:disabled {
-    cursor: not-allowed;
-    opacity: 0.7;
-}
-
-.status-button .badge {
-    font-size: 0.7rem;
-    padding: 4px 8px;
-    font-weight: 500;
-    text-transform: uppercase;
-    display: inline-block;
-    min-width: 80px;
-    text-align: center;
-}
-
-/* Status options for the modal */
-.status-options {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    margin-top: 10px;
-}
-
-.status-option {
-    display: flex;
-    align-items: center;
-    padding: 8px;
-    border-radius: 4px;
-    transition: background-color 0.2s;
-}
-
-.status-option:hover {
-    background-color: #f8f9fa;
-}
-
-.status-option.selected {
-    background-color: #e8f0fe;
-}
-
-.status-option .badge {
-    padding: 5px 10px;
-    min-width: 100px;
-    text-align: center;
-}
-
-/* Responsive styles */
-@media (max-width: 992px) {
-    .ticket-card .row {
-        flex-direction: column;
-    }
-    
-    .ticket-card .col-md-3,
-    .ticket-card .col-md-2,
-    .ticket-card .col-md-1 {
-        width: 100%;
-        margin-bottom: 10px;
-    }
-}
-
-@media (max-width: 768px) {
-    .ticket-card .card-body {
-        padding: 15px 10px;
-    }
-    
-    /* Improve action buttons layout on mobile */
-    .ticket-card .col-6.col-md-2 {
-        display: flex;
-        justify-content: flex-end;
-        margin-top: 10px;
-    }
-    
-    /* Ensure text doesn't overflow on small screens */
-    .ticket-card p, .ticket-card .small {
-        max-width: 100%;
-        overflow: hidden;
-        text-overflow: ellipsis;
-    }
-    
-    /* Improve spacing for the arrival information */
-    .ticket-card .d-flex.align-items-center.mt-1 {
-        margin-top: 8px !important;
-    }
-    
-    /* Make the boat icon in the arrival info more visible */
-    .ticket-card .fas.fa-ship.text-success {
-        color: #34a853 !important;
-        font-size: 1rem;
-    }
-    
-    /* Improve status badge display on mobile */
-    .ticket-card .status-button .badge {
-        min-width: 100px;
-    }
-    
-    /* Ensure buttons have enough tap area */
-    .trash-button-ticketcard,
-    .view-details-button-ticketcard {
-        padding: 8px 12px;
-        min-height: 38px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-    }
+.tkb-lock {
+  flex: none;
+  color: var(--ink-muted);
 }

@@ -1,138 +1,67 @@
-/* Logs Page Styles */
-:root {
-  --primary: #091057;
-  --secondary: #071440;
-  --accent: #e8f0fe;
-  --success: #34a853;
-  --danger: #ea4335;
-  --warning: #fbbc04;
-  --light: #f8f9fa;
+/* Activity Logs (/logs). Card, table, selects and badges come from theme.css;
+   only screen-specific layout lives here. */
+
+.logs-page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
 }
 
-/* Card styling */
-.card {
-  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1) !important;
-  border-radius: 8px !important;
-  overflow: hidden;
+/* Two classes so this beats theme.css .kcq-toolbar (align-items: center), bundled later. */
+.kcq-toolbar.logs-toolbar {
+  align-items: flex-end;
 }
 
-.card-header {
+.logs-filter {
+  width: 200px;
+}
+
+.logs-filter-label {
+  margin: 0;
+  font-size: var(--fs-xs);
   font-weight: 500;
-  padding: 1rem 1.25rem;
+  color: var(--ink-soft);
 }
 
-/* Table styling */
-.table {
-  margin-bottom: 0;
+.logs-count {
+  padding-bottom: 8px;
+  font-size: var(--fs-sm);
+  color: var(--ink-muted);
 }
 
-.table thead {
-  background-color: var(--accent);
+/* Fixed layout so long details truncate instead of stretching the table. */
+.logs-table {
+  table-layout: fixed;
+  min-width: 960px;
 }
 
-.table thead th {
-  border-bottom: none;
-  font-weight: 600;
-  color: var(--primary);
-  padding: 12px 16px;
-}
-
-.table tbody td {
-  padding: 12px 16px;
-  vertical-align: middle;
-}
-
-.table-hover tbody tr:hover {
-  background-color: rgba(9, 16, 87, 0.05);
-}
-
-/* Make badge text more readable */
-.badge {
-  font-weight: 500;
-  padding: 5px 8px;
-  border-radius: 4px;
-}
-
-/* Filter section styling */
-.form-label {
-  font-weight: 500;
-  color: var(--secondary);
-  margin-bottom: 0.5rem;
-}
-
-.form-select {
-  padding: 0.5rem;
-  border-radius: 4px;
-  border-color: #ced4da;
-}
-
-.form-select:focus {
-  border-color: var(--primary);
-  box-shadow: 0 0 0 0.25rem rgba(9, 16, 87, 0.25);
-}
-
-/* Spinner styling */
-.spinner-border {
-  width: 3rem;
-  height: 3rem;
-  color: var(--primary);
-}
-
-/* Enhanced responsive design */
-@media (max-width: 991.98px) {
-  .card-body {
-    padding: 1rem;
-  }
-}
-
-/* Responsive styles for mobile */
-@media (max-width: 767.98px) {
-  .badge {
-    font-size: 11px;
-    padding: 4px 6px;
-  }
-  
-  h4, h5 {
-    font-size: 1.1rem;
-  }
-  
-  .card-header {
-    padding: 0.75rem 1rem;
-  }
-  
-  .table th, .table td {
-    padding: 0.5rem 0.75rem;
-    font-size: 0.85rem;
-  }
-}
-
-/* Extra small devices */
-@media (max-width: 575.98px) {
-  .container-fluid {
-    padding-left: 12px;
-    padding-right: 12px;
-  }
-  
-  .card-body {
-    padding: 0.75rem;
-  }
-  
-  .row {
-    margin-left: -8px;
-    margin-right: -8px;
-  }
-  
-  .col, [class*="col-"] {
-    padding-left: 8px;
-    padding-right: 8px;
-  }
-}
-
-/* Text ellipsis for long content */
-.text-ellipsis {
+.logs-table td {
+  height: 44px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 100%;
-  display: inline-block;
-} 
+}
+
+.logs-table .logs-col-date { width: 196px; }
+.logs-table .logs-col-user { width: 132px; }
+.logs-table .logs-col-action { width: 104px; }
+.logs-table .logs-col-model { width: 116px; }
+.logs-table .logs-col-obj { width: 96px; }
+.logs-table .logs-col-ip { width: 140px; }
+
+.logs-table .logs-details {
+  color: var(--ink-soft);
+}
+
+/* Pill-shaped action badge (mockup); two classes so it beats theme.css .kcq-badge. */
+.kcq-badge.logs-pill {
+  border-radius: 10px;
+  padding: 0 10px;
+}
+
+@media (max-width: 768px) {
+  .logs-filter {
+    width: 100%;
+  }
+}

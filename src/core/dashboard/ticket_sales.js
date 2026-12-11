@@ -1,16 +1,21 @@
 import React, { useState, useEffect } from 'react';
 import '../../css/dashboard/ticket_sales.css';
 import axios from 'axios';
+import { LuBanknote } from 'react-icons/lu';
+import { API_BASE_URL } from '../../config';
+import { SkeletonStatTiles } from '../../components/ui/Skeleton';
+import { peso } from '../../utils/format';
 
 function TicketSales() {
   const [totalSales, setTotalSales] = useState(0);
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const fetchTotalSales = async () => {
       const token = localStorage.getItem('accessToken');
       try {
-        const response = await axios.get(`${process.env.REACT_APP_API_BASE_URL}/api/tickets/`, {
+        const response = await axios.get(`${API_BASE_URL}/api/tickets/`, {
           headers: {
             'Content-Type': 'application/json',
             'Authorization': `Token ${token}`,
@@ -23,23 +28,31 @@ function TicketSales() {
         console.error('Error fetching ticket sales:', error);
         setError('Failed to fetch ticket sales');
       }
+      setLoading(false);
     };
 
     fetchTotalSales();
   }, []);
 
-  return (
-    <div className="card shadow-sm ticket-card border-0 mb-4 col-12 col-md-6 col-lg-4">
-      <div className="card-body position-relative">
-        <h3 className="card-title-ticketsales fw-bold">Recent Sales</h3>
-        <p className=''>Total sales this month</p>
-        <p className="card-text text-black fw-semibold fs-2">₱{totalSales.toFixed(2)}</p>
-        {error && <p className="text-danger">{error}</p>}
+  if (loading) return <SkeletonStatTiles count={1} />;
 
-        <div className="wave-container">
-          <div className="wave wave1"></div>
-          <div className="wave wave2"></div>
-        </div>
+  const value = error ? '—' : peso(totalSales);
+
+  return (
+    <div className="kcq-stat-tile">
+      <div className="kcq-stat-head">
+        <span className="kcq-stat-label">Ticket sales</span>
+        <span className="kcq-icon-tile" aria-hidden="true">
+          <LuBanknote size={18} strokeWidth={1.75} />
+        </span>
+      </div>
+      <div className="kcq-stat-body">
+        <span className="kcq-stat-value" title={value}>{value}</span>
+        {error ? (
+          <span className="kcq-error" role="alert">{error}</span>
+        ) : (
+          <span className="kcq-stat-period">All time</span>
+        )}
       </div>
     </div>
   );

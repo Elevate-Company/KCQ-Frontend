@@ -1,15 +1,9 @@
 import React from 'react';
 import '../../css/dashboard/dashboard.css';
 import DashCard from './dashcard';
-import Navbar from '../navbar/navbar';
 
 function Dashboard() {
-  return (
-    <div>
-      <Navbar />
-      <DashCard />
-    </div>
-  );
+  return <DashCard />;
 }
 
 export default Dashboard;

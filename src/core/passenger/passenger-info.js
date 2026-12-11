@@ -1,11 +1,24 @@
 import React, { useState, useEffect } from 'react';
+import { API_BASE_URL } from '../../config';
 import { useParams, useNavigate } from 'react-router-dom';
-import Navbar from '../navbar/navbar';
-import 'bootstrap/dist/css/bootstrap.min.css';
 import axios from 'axios';
-import { Container, Row, Col, Card, Badge, Button, Spinner } from 'react-bootstrap';
-import { FaUser, FaEnvelope, FaPhone, FaCalendarAlt, FaTicketAlt, FaShip, FaArrowLeft, FaClock } from 'react-icons/fa';
+import {
+  LuArrowLeft,
+  LuAlertCircle,
+  LuUserX,
+  LuMail,
+  LuPhone,
+  LuTicket,
+  LuCheckCircle2,
+  LuCalendarClock,
+} from 'react-icons/lu';
+import StatusBadge from '../../components/ui/StatusBadge';
+import EmptyState from '../../components/ui/EmptyState';
+import { Skeleton, SkeletonRows, SkeletonStatTiles } from '../../components/ui/Skeleton';
+import { formatDateTime, formatNumber, initials } from '../../utils/format';
 import '../../css/passenger/passenger.css';
+
+const ICON = { strokeWidth: 1.75, 'aria-hidden': true };
 
 function PassengerInfo() {
   const { id } = useParams();
@@ -18,7 +31,7 @@ function PassengerInfo() {
   });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const apiUrl = process.env.REACT_APP_API_BASE_URL || 'http://127.0.0.1:8000';
+  const apiUrl = API_BASE_URL;
 
   useEffect(() => {
     const fetchPassengerData = async () => {
@@ -182,12 +195,6 @@ function PassengerInfo() {
     fetchPassengerData();
   }, [id, apiUrl]);
 
-  const formatDate = (dateString) => {
-    if (!dateString) return 'N/A';
-    const date = new Date(dateString);
-    return date.toLocaleString();
-  };
-
   const calculateDuration = (departureTime, arrivalTime) => {
     if (!departureTime || !arrivalTime) return 'N/A';
     
@@ -205,232 +212,172 @@ function PassengerInfo() {
     return `${hours}h ${minutes}m`;
   };
 
-  const getBoardingStatusColor = (status) => {
-    if (!status) return '#6c757d'; // Default gray
-    
-    switch(status.toUpperCase()) {
-      case 'BOARDED':
-        return '#34a853'; // Green
-      case 'NOT_BOARDED':
-        return '#fbbc04'; // Yellow
-      case 'CANCELLED':
-        return '#ea4335'; // Red
-      default:
-        return '#6c757d'; // Gray
-    }
-  };
+  const backButton = (
+    <button type="button" className="btn btn-outline" onClick={() => navigate('/passenger')}>
+      <LuArrowLeft size={16} {...ICON} />
+      Back to List
+    </button>
+  );
 
   if (error) {
     return (
-      <div>
-        <Navbar />
-        <Container className="mt-5">
-          <Card className="shadow-sm border-0">
-            <Card.Body className="text-center p-5">
-              <div className="text-danger mb-3">
-                <i className="fas fa-exclamation-circle fa-3x"></i>
-              </div>
-              <h4>{error}</h4>
-              <p className="text-muted">Unable to load passenger information</p>
-              <Button 
-                variant="outline-light" 
-                onClick={() => navigate('/passenger')}
-                className="back-btn"
-                style={{ backgroundColor: '#091057', width: 'auto', minWidth: '120px' }}
-              >
-                <FaArrowLeft className="me-2" /> Back to List
-              </Button>
-            </Card.Body>
-          </Card>
-        </Container>
-      </div>
+      <section className="kcq-card">
+        <EmptyState
+          icon={LuAlertCircle}
+          title={error}
+          text="Unable to load passenger information"
+          action={backButton}
+        />
+      </section>
+    );
+  }
+
+  if (loading) {
+    return (
+      <>
+        <section className="kcq-card pax-profile" aria-busy="true">
+          <Skeleton className="pax-skel-avatar-lg" />
+          <div className="pax-profile-id pax-skel-id">
+            <Skeleton width={220} height={20} />
+            <Skeleton width={280} />
+          </div>
+        </section>
+        <div className="pax-stats">
+          <SkeletonStatTiles count={3} />
+        </div>
+        <section className="kcq-card">
+          <div className="kcq-card-head">
+            <h2 className="kcq-card-title">Ticket history</h2>
+          </div>
+          <div className="kcq-table-wrap">
+            <table className="kcq-table">
+              <tbody>
+                <SkeletonRows rows={3} cols={6} />
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </>
     );
   }
 
   if (!passenger) {
     return (
-      <div>
-        <Navbar />
-        <Container className="mt-5 text-center">
-          <p>No passenger information found</p>
-          <Button 
-            variant="outline-light" 
-            onClick={() => navigate('/passenger')}
-            className="back-btn"
-            style={{ backgroundColor: '#091057', width: 'auto', minWidth: '120px' }}
-          >
-            <FaArrowLeft className="me-2" /> Back to List
-          </Button>
-        </Container>
-      </div>
+      <section className="kcq-card">
+        <EmptyState icon={LuUserX} title="No passenger information found" action={backButton} />
+      </section>
     );
   }
 
+  const stats = [
+    { label: 'Total tickets', value: tickets.length || 0, icon: LuTicket, tone: '' },
+    { label: 'Completed trips', value: tripCounts.completed || 0, icon: LuCheckCircle2, tone: 'tone-ok' },
+    { label: 'Upcoming trips', value: tripCounts.upcoming || 0, icon: LuCalendarClock, tone: '' },
+  ];
+
   return (
-    <div>
-      <Navbar />
-      <Container fluid className="mt-4 px-4">
-        {/* Passenger Header */}
-        <Card className="shadow-sm border-0 mb-4">
-          <Card.Header>
-            <Row className="align-items-center">
-              <Col>
-                <h4 className="mb-0">Passenger Information</h4>
-              </Col>
-              <Col xs="auto">
-                <Button 
-                  variant="outline-light" 
-                  onClick={() => navigate('/passenger')}
-                  className="back-btn"
-                  style={{ backgroundColor: '#091057', width: 'auto', minWidth: '120px' }}
-                >
-                  <FaArrowLeft className="me-2" /> Back to List
-                </Button>
-              </Col>
-            </Row>
-          </Card.Header>
-          <Card.Body className="py-4">
-            <Row>
-              <Col md={4} className="mb-4 mb-md-0">
-                <div className="d-flex flex-column align-items-center text-center">
-                  <div className="rounded-circle bg-light d-flex justify-content-center align-items-center" 
-                       style={{ width: '120px', height: '120px' }}>
-                    <FaUser size={48} color="#091057" />
-                  </div>
-                  <h4 className="mt-3">{passenger.name}</h4>
-                </div>
-              </Col>
-              
-              <Col md={8}>
-                <Row>
-                  <Col md={6} className="mb-3">
-                    <div className="info-section">
-                      <div className="d-flex align-items-center mb-2">
-                        <FaEnvelope className="me-2" style={{ color: '#091057' }} />
-                        <div className="info-label">Email</div>
-                      </div>
-                      <div className="info-value">{passenger.email || 'Not provided'}</div>
-                    </div>
-                  </Col>
-                  <Col md={6} className="mb-3">
-                    <div className="info-section">
-                      <div className="d-flex align-items-center mb-2">
-                        <FaPhone className="me-2" style={{ color: '#091057' }} />
-                        <div className="info-label">Phone</div>
-                      </div>
-                      <div className="info-value">{passenger.phone || passenger.contact || 'Not provided'}</div>
-                    </div>
-                  </Col>
-                </Row>
-                
-                <Row>
-                  <Col md={6} className="mb-3">
-                    <div className="info-section">
-                      <div className="d-flex align-items-center mb-2">
-                        <FaCalendarAlt className="me-2" style={{ color: '#091057' }} />
-                        <div className="info-label">Created On</div>
-                      </div>
-                      <div className="info-value">{formatDate(passenger.created_at)}</div>
-                    </div>
-                  </Col>
-                  <Col md={6} className="mb-3">
-                    <div className="info-section">
-                      <div className="d-flex align-items-center mb-2">
-                        <FaCalendarAlt className="me-2" style={{ color: '#091057' }} />
-                        <div className="info-label">Last Updated</div>
-                      </div>
-                      <div className="info-value">{formatDate(passenger.updated_at)}</div>
-                    </div>
-                  </Col>
-                </Row>
-                
-                <div className="booking-stats mt-2">
-                  <div className="stat-card">
-                    <div className="stat-value">{tickets.length || 0}</div>
-                    <div className="stat-label">Total Tickets</div>
-                  </div>
-                  <div className="stat-card">
-                    <div className="stat-value">
-                      {tripCounts.completed || 0}
-                    </div>
-                    <div className="stat-label">Completed Trips</div>
-                  </div>
-                  <div className="stat-card">
-                    <div className="stat-value">
-                      {tripCounts.upcoming || 0}
-                    </div>
-                    <div className="stat-label">Upcoming Trips</div>
-                  </div>
-                </div>
-              </Col>
-            </Row>
-          </Card.Body>
-        </Card>
-        
-        {/* Tickets Section */}
-        <Card className="shadow-sm border-0">
-          <Card.Header>
-            <div className="d-flex align-items-center">
-              <FaTicketAlt className="me-2" />
-              <h5 className="mb-0">Ticket History</h5>
+    <>
+      {/* Passenger header */}
+      <section className="kcq-card pax-profile">
+        <span className="kcq-avatar pax-profile-avatar" aria-hidden="true">{initials(passenger.name)}</span>
+        <div className="pax-profile-id">
+          <h2 className="pax-profile-name">{passenger.name}</h2>
+          <div className="pax-profile-contact">
+            <span>
+              <LuMail size={14} {...ICON} />
+              <span className="kcq-sr-only">Email: </span>
+              {passenger.email || 'Not provided'}
+            </span>
+            <span>
+              <LuPhone size={14} {...ICON} />
+              <span className="kcq-sr-only">Phone: </span>
+              {passenger.phone || passenger.contact || 'Not provided'}
+            </span>
+          </div>
+        </div>
+        <div className="pax-profile-spacer" />
+        <dl className="pax-profile-meta">
+          <div>
+            <dt>Created on</dt>
+            <dd>{formatDateTime(passenger.created_at)}</dd>
+          </div>
+          <div>
+            <dt>Last updated</dt>
+            <dd>{formatDateTime(passenger.updated_at)}</dd>
+          </div>
+        </dl>
+        {backButton}
+      </section>
+
+      {/* Booking stats */}
+      <div className="pax-stats">
+        {stats.map(({ label, value, icon: Icon, tone }) => (
+          <div className="kcq-stat-tile pax-stat" key={label}>
+            <div className="pax-stat-text">
+              <span className="kcq-stat-label">{label}</span>
+              <span className="kcq-stat-value">{formatNumber(value)}</span>
             </div>
-          </Card.Header>
-          <Card.Body>
-            {tickets.length === 0 ? (
-              <div className="text-center py-4">
-                <FaTicketAlt size={48} className="mb-3 text-muted" />
-                <p>No tickets found for this passenger</p>
-              </div>
-            ) : (
-              <div className="table-responsive">
-                <table className="table table-hover">
-                  <thead>
-                    <tr>
-                      <th>Ticket Number</th>
-                      <th>Trip</th>
-                      <th>Date</th>
-                      <th>Duration</th>
-                      <th>Status</th>
-                      <th>Class</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {tickets.map((ticket, index) => (
-                      <tr key={index}>
-                        <td>{ticket.ticket_number}</td>
-                        <td>
-                          <div className="d-flex align-items-center">
-                            <FaShip className="me-2 text-muted" />
-                            {ticket.trip?.origin} to {ticket.trip?.destination}
-                          </div>
-                        </td>
-                        <td>{formatDate(ticket.trip?.departure_time)}</td>
-                        <td>
-                          <div className="d-flex align-items-center">
-                            <FaClock className="me-2 text-muted" />
-                            {calculateDuration(ticket.trip?.departure_time, ticket.trip?.arrival_time)}
-                          </div>
-                        </td>
-                        <td>
-                          <span className="badge" style={{
-                              backgroundColor: getBoardingStatusColor(ticket.boarding_status),
-                            color: ticket.boarding_status?.toUpperCase() === 'NOT_BOARDED' ? '#212529' : 'white',
-                            padding: '6px 10px'
-                          }}>
-                            {ticket.boarding_status?.replace(/_/g, ' ') || 'NOT BOARDED'}
-                          </span>
-                        </td>
-                        <td>{ticket.ticket_class || 'Standard'}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </Card.Body>
-        </Card>
-      </Container>
-    </div>
+            <span className={`kcq-icon-tile pax-stat-icon ${tone}`.trim()} aria-hidden="true">
+              <Icon size={18} strokeWidth={1.75} />
+            </span>
+          </div>
+        ))}
+      </div>
+
+      {/* Ticket history */}
+      <section className="kcq-card">
+        <div className="kcq-card-head">
+          <h2 className="kcq-card-title">Ticket history</h2>
+          {tickets.length > 0 && (
+            <span className="kcq-card-sub">
+              {formatNumber(tickets.length)} {tickets.length === 1 ? 'ticket' : 'tickets'}
+            </span>
+          )}
+        </div>
+        {tickets.length === 0 ? (
+          <EmptyState
+            icon={LuTicket}
+            title="No tickets found for this passenger"
+            text="Tickets issued to this passenger will be listed here."
+          />
+        ) : (
+          <div className="kcq-table-wrap">
+            <table className="kcq-table pax-history">
+              <thead>
+                <tr>
+                  <th scope="col">Ticket number</th>
+                  <th scope="col">Trip</th>
+                  <th scope="col">Date</th>
+                  <th scope="col">Duration</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Class</th>
+                </tr>
+              </thead>
+              <tbody>
+                {tickets.map((ticket, index) => (
+                  <tr key={index}>
+                    <td className="kcq-cell-strong pax-tnum">{ticket.ticket_number}</td>
+                    <td className="pax-cell-ink">
+                      {ticket.trip?.origin} → {ticket.trip?.destination}
+                    </td>
+                    <td className="pax-tnum">{formatDateTime(ticket.trip?.departure_time)}</td>
+                    <td className="pax-tnum">
+                      {calculateDuration(ticket.trip?.departure_time, ticket.trip?.arrival_time)}
+                    </td>
+                    <td>
+                      <StatusBadge status={ticket.boarding_status || 'NOT_BOARDED'} />
+                    </td>
+                    <td>
+                      <span className="kcq-badge kcq-badge-outline">{ticket.ticket_class || 'Standard'}</span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+    </>
   );
 }
 

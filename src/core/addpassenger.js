@@ -1,11 +1,11 @@
 import React, { useState } from "react";
+import { API_BASE_URL } from '../config';
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
-import "bootstrap/dist/css/bootstrap.min.css";
-import { Container, Card, Form, Button, Row, Col, Alert, Spinner } from "react-bootstrap";
-import { FaUser, FaEnvelope, FaPhone, FaCalendarCheck, FaArrowLeft } from "react-icons/fa";
-import Navbar from "./navbar/navbar";
-import "../css/passenger/passenger.css";
+import { LuCheckCircle2, LuAlertCircle, LuLoader2, LuUserPlus } from "react-icons/lu";
+import "../css/passenger/addpassenger.css";
+
+const ICON = { strokeWidth: 1.75, "aria-hidden": true };
 
 function AddPassenger() {
   const [name, setName] = useState("");
@@ -16,7 +16,7 @@ function AddPassenger() {
   const [success, setSuccess] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const navigate = useNavigate();
-  const apiUrl = process.env.REACT_APP_API_BASE_URL || 'http://127.0.0.1:8000';
+  const apiUrl = API_BASE_URL;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -77,150 +77,109 @@ function AddPassenger() {
   };
 
   return (
-    <div>
-      <Navbar />
-      <Container fluid className="mt-4 px-4">
-        <Row className="justify-content-center">
-          <Col lg={8} xl={6}>
-            <Card className="shadow-sm border-0">
-              <Card.Header className="d-flex justify-content-between align-items-center">
-                <h4 className="mb-0">Add New Passenger</h4>
-                <Button 
-                  variant="outline-light" 
-                  onClick={() => navigate('/passenger')}
-                  className="back-btn"
-                  style={{ width: 'auto', minWidth: '120px' }}
-                >
-                  <FaArrowLeft className="me-2" /> Back to List
-                </Button>
-              </Card.Header>
-              <Card.Body className="p-4">
-                {success && (
-                  <Alert variant="success" className="mb-4">
-                    <div className="d-flex align-items-center">
-                      <i className="fas fa-check-circle me-2"></i>
-                      {success}
-                    </div>
-                  </Alert>
-                )}
-                
-                {error && (
-                  <Alert variant="danger" className="mb-4">
-                    <div className="d-flex align-items-center">
-                      <i className="fas fa-exclamation-circle me-2"></i>
-                      {error}
-                    </div>
-                  </Alert>
-                )}
-                
-                <Form onSubmit={handleSubmit}>
-                  <Form.Group className="mb-3">
-                    <Form.Label className="d-flex align-items-center">
-                      <FaUser className="me-2" style={{ color: '#091057' }} />
-                      Full Name
-                    </Form.Label>
-                    <Form.Control
-                      type="text"
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      placeholder="Enter passenger's full name"
-                      required
-                    />
-                  </Form.Group>
-                  
-                  <Row>
-                    <Col md={6}>
-                      <Form.Group className="mb-3">
-                        <Form.Label className="d-flex align-items-center">
-                          <FaEnvelope className="me-2" style={{ color: '#091057' }} />
-                          Email Address
-                        </Form.Label>
-                        <Form.Control
-                          type="email"
-                          value={email}
-                          onChange={(e) => setEmail(e.target.value)}
-                          placeholder="Enter email address"
-                        />
-                        <Form.Text className="text-muted">
-                          Optional but recommended for communication
-                        </Form.Text>
-                      </Form.Group>
-                    </Col>
-                    <Col md={6}>
-                      <Form.Group className="mb-3">
-                        <Form.Label className="d-flex align-items-center">
-                          <FaPhone className="me-2" style={{ color: '#091057' }} />
-                          Phone Number
-                        </Form.Label>
-                        <Form.Control
-                          type="text"
-                          value={phone}
-                          onChange={(e) => setPhone(e.target.value)}
-                          placeholder="Enter contact number"
-                          required
-                        />
-                      </Form.Group>
-                    </Col>
-                  </Row>
-                  
-                  <Row>
-                    <Col md={12}>
-                      <Form.Group className="mb-3">
-                        <Form.Label className="d-flex align-items-center">
-                          <FaCalendarCheck className="me-2" style={{ color: '#091057' }} />
-                          Initial Booking Count
-                        </Form.Label>
-                        <Form.Control
-                          type="number"
-                          value={totalBookings}
-                          onChange={(e) => setTotalBookings(parseInt(e.target.value) || 0)}
-                          min="0"
-                          placeholder="Enter initial booking count"
-                        />
-                        <Form.Text className="text-muted">
-                          Usually 0 for new passengers
-                        </Form.Text>
-                      </Form.Group>
-                    </Col>
-                  </Row>
-                  
-                  <div className="d-grid gap-2 mt-4">
-                    <Button 
-                      type="submit" 
-                      className="add-passenger-btn py-2"
-                      disabled={isSubmitting}
-                      style={{ minHeight: '44px' }}
-                    >
-                      {isSubmitting ? (
-                        <>
-                          <Spinner as="span" animation="border" size="sm" className="me-2" />
-                          Adding Passenger...
-                        </>
-                      ) : "Add Passenger"}
-                    </Button>
-                    <Button 
-                      type="button" 
-                      variant="outline-secondary" 
-                      onClick={() => navigate('/passenger')}
-                      className="py-2"
-                      style={{ 
-                        fontWeight: '500', 
-                        minHeight: '44px',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center'
-                      }}
-                    >
-                      Cancel
-                    </Button>
-                  </div>
-                </Form>
-              </Card.Body>
-            </Card>
-          </Col>
-        </Row>
-      </Container>
-    </div>
+    <section className="kcq-card pax-form-card">
+      <div className="pax-form-head">
+        <h2 className="kcq-card-title">Add new passenger</h2>
+        <p className="kcq-card-sub">Fields marked * are required.</p>
+      </div>
+
+      {success && (
+        <div className="kcq-alert tone-ok" role="status">
+          <LuCheckCircle2 size={16} {...ICON} />
+          <span>{success}</span>
+        </div>
+      )}
+
+      {error && (
+        <div className="kcq-alert tone-bad" role="alert">
+          <LuAlertCircle size={16} {...ICON} />
+          <span>{error}</span>
+        </div>
+      )}
+
+      <form onSubmit={handleSubmit} className="pax-form">
+        <div className="kcq-field">
+          <label htmlFor="pax-name" className="kcq-field-label">
+            Full name <span className="pax-req" aria-hidden="true">*</span>
+          </label>
+          <input
+            id="pax-name"
+            type="text"
+            className="kcq-input"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Enter passenger's full name"
+            required
+          />
+        </div>
+
+        <div className="pax-form-row">
+          <div className="kcq-field">
+            <label htmlFor="pax-email" className="kcq-field-label">
+              Email <span className="pax-optional">(optional)</span>
+            </label>
+            <input
+              id="pax-email"
+              type="email"
+              className="kcq-input"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="Enter email address"
+              aria-describedby="pax-email-help"
+            />
+            <p id="pax-email-help" className="kcq-help">Optional but recommended for communication</p>
+          </div>
+          <div className="kcq-field">
+            <label htmlFor="pax-phone" className="kcq-field-label">
+              Phone <span className="pax-req" aria-hidden="true">*</span>
+            </label>
+            <input
+              id="pax-phone"
+              type="tel"
+              className="kcq-input"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              placeholder="Enter contact number"
+              required
+            />
+          </div>
+        </div>
+
+        <div className="kcq-field pax-form-count">
+          <label htmlFor="pax-bookings" className="kcq-field-label">Initial booking count</label>
+          <input
+            id="pax-bookings"
+            type="number"
+            className="kcq-input"
+            value={totalBookings}
+            onChange={(e) => setTotalBookings(parseInt(e.target.value) || 0)}
+            min="0"
+            placeholder="Enter initial booking count"
+            aria-describedby="pax-bookings-help"
+          />
+          <p id="pax-bookings-help" className="kcq-help">Usually 0 for new passengers</p>
+        </div>
+
+        <div className="pax-form-actions">
+          <button type="button" className="btn btn-ghost" onClick={() => navigate('/passenger')}>
+            Cancel
+          </button>
+          <button type="submit" className="btn btn-primary" disabled={isSubmitting}>
+            {isSubmitting ? (
+              <>
+                <LuLoader2 size={16} {...ICON} className="kcq-spinner" />
+                Adding passenger…
+              </>
+            ) : (
+              <>
+                <LuUserPlus size={16} {...ICON} />
+                Add passenger
+              </>
+            )}
+          </button>
+        </div>
+      </form>
+    </section>
   );
 }
 

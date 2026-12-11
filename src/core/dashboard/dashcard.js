@@ -5,37 +5,38 @@ import TicketSold from './ticket_sold';
 import AvailableBoat from './available_boat';
 import Passenger from './passenger';
 import UpcomingTripCard from './upcomingtripcard';
+import { formatDateTime } from '../../utils/format';
 
 const DashCard = () => {
   const [username, setUsername] = useState('');
+  const [now, setNow] = useState(() => new Date());
 
   useEffect(() => {
     const usernameID = localStorage.getItem('username');
     setUsername(usernameID);
   }, []);
 
+  // Keep the date/time under the greeting current (display only).
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 30000);
+    return () => clearInterval(id);
+  }, []);
+
   return (
-    <div className="container mt-4">
-      <div className="row justify-content-center">
-        <div className="col-md-12 col-lg-15">
-          <div className="card no-shadow-no-border mb-4">
-            <div className="card-body">
-              <h2 className="card-title">Welcome, {username}!</h2>
+    <div className="dash-page">
+      <div className="kcq-page-intro">
+        <h2 className="kcq-section-title">Welcome, {username}</h2>
+        <p>{formatDateTime(now)}</p>
+      </div>
 
-              <div className="d-flex flex-wrap justify-content-between">
-                <TicketSales />
-                <TicketSold />
-                <AvailableBoat />
-                <Passenger />
-              </div>
+      <div className="kcq-grid-stats">
+        <TicketSales />
+        <TicketSold />
+        <AvailableBoat />
+        <Passenger />
+      </div>
 
-              <div className="mt-4">
-                <UpcomingTripCard />
-              </div>
-            </div>
-          </div>
-        </div>
-      </div> 
+      <UpcomingTripCard />
     </div>
   );
 };

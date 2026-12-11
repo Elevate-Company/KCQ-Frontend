@@ -1,115 +1,100 @@
-.select-trip-container {
-    margin-top: 10px;
-    width: 100%;
+/* ==========================================================================
+   Issue Ticket · trip picker (core/issueticket/selectrip.js)
+   Selectable trip cards. Each card is a <label> around a visually hidden
+   native radio, so keyboard and screen-reader behaviour stay native.
+   ========================================================================== */
+
+.issue-trip-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  max-height: 560px;
+  overflow-y: auto;
+  /* room for the selected ring / focus ring inside the scroll area */
+  padding: 3px;
+  margin: -3px;
 }
 
-.card-select-empty {
-    border: none;
-    border-radius: 8px;
-    padding: 10px;
-    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
-    background-color: #fff;
-    position: relative;
+.issue-trip {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 16px;
+  text-align: left;
+  background: var(--popover);
+  border: 1px solid var(--border);
+  border-radius: var(--r-tile);
+  box-shadow: var(--shadow-soft);
+  cursor: pointer;
+  transition: box-shadow .15s, border-color .15s, background-color .15s;
+}
+.issue-trip:hover { box-shadow: var(--shadow-lift); }
+.issue-trip.is-selected {
+  background: var(--primary-subtle);
+  border-color: var(--primary);
+  box-shadow: 0 0 0 1px var(--primary);
+}
+.issue-trip:has(.issue-trip-radio:focus-visible) { box-shadow: var(--ring); border-color: var(--primary); }
+.issue-trip.is-skeleton { cursor: default; gap: 10px; }
+.issue-trip.is-skeleton:hover { box-shadow: var(--shadow-soft); }
+
+.issue-trip-radio {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
 }
 
-.round-checkbox {
-    position: absolute;
-    top: 10px;
-    right: 10px;
-    width: 20px;
-    height: 20px;
-    border-radius: 50%;
-    border: 2px solid #091057;
-    background-color: white;
-    cursor: pointer;
+.issue-trip-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; width: 100%; }
+.issue-trip-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.issue-trip-route {
+  font-size: var(--fs-card-title);
+  font-weight: 500;
+  line-height: 22px;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+.issue-trip-when { font-size: var(--fs-body); color: var(--ink-soft); }
+.issue-trip-check { flex: none; color: var(--border); }
+.issue-trip.is-selected .issue-trip-check { color: var(--primary); }
+
+.issue-trip-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: var(--fs-xs);
+  color: var(--ink-muted);
 }
 
-.boat-from-to-container {
-    display: flex;
-    align-items: center;
-    gap: 20px;
-    justify-content: flex-start;
-    width: 100%;
+.issue-trip-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.issue-trip-seats {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  color: var(--ink-soft);
+}
+.issue-trip-price {
+  font-size: var(--fs-card-title);
+  font-weight: 600;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
 }
 
-.selectriplogo {
-    width: 25px;
-    height: auto;
-}
-
-.from-to-component {
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    gap: 20px;
-    width: 100%;
-    justify-content: flex-start;
-}
-
-.from-section, .to-section {
-    text-align: left;
-}
-
-.from-section p, .to-section p {
-    font-size: 12px;
-    color: #555;
-    margin: 0;
-}
-
-.from-section h4, .to-section h4 {
-    font-size: 16px;
-    color: #091057;
-    margin-top: 5px;
-}
-
-.dashed-separator {
-    width: 40%;
-    border-top: 2px dashed #091057;
-    margin: 10px 0;
-}
-
-.additional-info {
-    margin-top: 20px;
-    display: flex;
-    justify-content: space-between;
-    gap: 15px;
-}
-
-.additional-info div {
-    flex-basis: 23%;
-    text-align: left;
-}
-
-.date-section h4,
-.boat-number-section h4,
-.boat-type-section h4,
-.seats-section h4 {
-    font-size: 14px;
-    color: #091057;
-    margin-top: 5px;
-    font-weight: normal;
-    margin-left: 5px;
-}
-
-.available-seats-badge {
-    padding: 3px 8px;
-    background-color: #e8f0fe;
-    color: #091057;
-    border-radius: 4px;
-    font-size: 14px;
-    display: inline-flex;
-    align-items: center;
-}
-
-.price-section h4 {
-    font-size: 14px;
-    margin-left: 20px;
-    color: white;
-}
-
-.price {
-    padding: 5px 10px;
-    background-color: #091057;
-    border-radius: 5px;
-    display: inline-block;
+@media (max-width: 768px) {
+  .issue-trip-grid { max-height: none; }
 }

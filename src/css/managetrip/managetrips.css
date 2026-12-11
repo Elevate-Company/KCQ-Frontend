@@ -1,127 +1,97 @@
-.manage-trips-container {
-  max-width: 1400px;
-  border-radius: 10px;
-  padding: 20px;
-  background-color: #f9f9f9;
+/* ==========================================================================
+   Manage Trips: toolbar, trips table, and calendar.
+   Row cells and the delete dialog are in managetripcard.css.
+   Buttons, inputs, card, table, badges, segmented filter and pagination come
+   from theme.css; only screen-prefixed (.trips-*) rules live here.
+   ========================================================================== */
+
+.trips-search { width: 300px; max-width: 100%; }
+.trips-view-switch button { display: inline-flex; align-items: center; gap: 6px; }
+
+.trips-table { min-width: 640px; }
+.trips-table tbody td { height: 56px; }
+.trips-table th:nth-child(2) { width: 128px; }  /* Status */
+.trips-table th:nth-child(4) { width: 92px; }   /* Duration */
+.trips-table th:nth-child(7) { width: 72px; }   /* Seats */
+.trips-table th:nth-child(8) { width: 72px; }   /* Actions */
+
+.trips-calendar-layout { display: grid; gap: 16px; align-items: start; }
+.trips-calendar-head { flex-wrap: wrap; }
+.trips-calendar-nav { display: flex; gap: 6px; }
+
+.trips-calendar-grid { width: 100%; table-layout: fixed; }
+.trips-calendar-grid th {
+  padding: 8px 0;
+  color: var(--ink-muted);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  text-align: center;
+  background: var(--wash);
 }
 
-/* Header styles */
-.header-search-dropdown-row {
+.trips-calendar-grid td {
+  padding: 3px;
+  border-top: 1px solid var(--border);
+  background: var(--wash);
+}
+.trips-calendar-grid td + td { border-left: 1px solid var(--border); }
+.trips-calendar-grid td:has(button) { background: var(--popover); }
+
+.trips-calendar-day {
+  width: 100%;
+  min-height: 65px;
   display: flex;
-  justify-content: space-between;
+  gap: 3px;
   align-items: center;
-  margin-bottom: 1.5rem;
-  flex-wrap: wrap;
+  flex-direction: column;
+  padding: 6px 0;
+  border: 1px solid transparent;
+  border-radius: var(--r-control);
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
 }
-
-.header-trip {
-  font-size: 24px;
+.trips-calendar-day:hover { background: var(--wash); }
+.trips-calendar-day[aria-current="date"] .trips-calendar-day-number { color: var(--primary); font-weight: 700; }
+.trips-calendar-day[aria-pressed="true"] { background: var(--primary-subtle); border-color: var(--primary); }
+.trips-calendar-count {
+  display: inline-grid;
+  min-width: 19px;
+  min-height: 19px;
+  place-items: center;
+  padding: 0 3px;
+  border-radius: 999px;
+  background: var(--primary-subtle);
+  color: var(--primary);
+  font-size: var(--fs-xs);
   font-weight: 600;
-  color: #0a215a;
-  margin-bottom: 0;
+}
+.trips-calendar-day[aria-pressed="true"] .trips-calendar-count { background: var(--primary); color: var(--on-primary); }
+
+.trips-calendar-agenda { list-style: none; padding: 0; margin: 0; }
+.trips-calendar-agenda li + li { border-top: 1px solid var(--border); }
+.trips-calendar-agenda .trips-calendar-trip { display: grid; gap: 6px; padding: 12px 20px; text-decoration: none; }
+.trips-calendar-agenda .trips-calendar-trip:hover { background: var(--wash); }
+.trips-calendar-trip:focus-visible { outline: 2px solid var(--primary); outline-offset: -3px; }
+.trips-calendar-route { font-weight: 600; overflow-wrap: anywhere; }
+.trips-calendar-trip-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--ink-muted); font-size: var(--fs-sm); }
+.trips-calendar-empty { margin: 0; padding: 16px 20px; color: var(--ink-muted); font-size: var(--fs-sm); }
+
+@media (min-width: 1100px) {
+  .trips-calendar-layout { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
 }
 
-.search-dropdown-container {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.search-input-trip {
-  padding: 10px 15px;
-  border: 1px solid #dee2e6;
-  border-radius: 5px;
-  width: 250px;
-  font-size: 14px;
-  transition: border-color 0.2s;
-}
-
-.search-input-trip:focus {
-  border-color: #0a215a;
-  outline: none;
-  box-shadow: 0 0 0 0.2rem rgba(10, 33, 90, 0.25);
-}
-
-.filter-dropdown-trip {
-  padding: 10px;
-  border: 1px solid #dee2e6;
-  border-radius: 5px;
-  width: 150px;
-  font-size: 14px;
-  background-color: white;
-  cursor: pointer;
-  transition: border-color 0.2s;
-}
-
-.filter-dropdown-trip:focus {
-  border-color: #0a215a;
-  outline: none;
-  box-shadow: 0 0 0 0.2rem rgba(10, 33, 90, 0.25);
-}
-
-.btn-add-trip {
-  background-color: #0a215a;
-  color: white;
-  border: none;
-  border-radius: 5px;
-  padding: 10px 15px;
-  font-size: 14px;
-  cursor: pointer;
-  transition: background-color 0.2s;
-}
-
-.btn-add-trip:hover {
-  background-color: #071c4d;
-}
-
-/* Trip cards container */
-.trip-cards-container {
-  margin-top: 1rem;
-}
-
-/* Pagination styling */
-.pagination-container .pagination .page-item .page-link {
-  color: #0a215a;
-}
-
-.pagination-container .pagination .page-item.active .page-link {
-  background-color: #0a215a;
-  border-color: #0a215a;
-  color: white;
-}
-
-.pagination-container .pagination .page-item.disabled .page-link {
-  color: #6c757d;
-}
-
-.no-trips-message {
-  background-color: #f8f9fa;
-  padding: 2rem;
-  border-radius: 8px;
-  color: #6c757d;
-}
-
-/* Responsive adjustments */
-@media (max-width: 992px) {
-  .header-search-dropdown-row {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-  
-  .search-dropdown-container {
-    margin-top: 1rem;
-    width: 100%;
-  }
-  
-  .search-input-trip, 
-  .filter-dropdown-trip {
-    width: 100%;
-  }
+/* Tablet (1024px with the sidebar open): fold the boat into the route cell and
+   drop the duration column (it is departure → arrival). nth-child so skeleton
+   rows line up too. */
+@media (max-width: 1279px) {
+  .trips-table tr > :nth-child(4),
+  .trips-table tr > :nth-child(6) { display: none; }
+  .trips-table .trips-inline-boat { display: inline; }
 }
 
 @media (max-width: 768px) {
-  .manage-trips-container {
-    padding: 15px;
-  }
+  .trips-search { width: 100%; }
+  .trips-calendar-day { min-height: 54px; }
 }

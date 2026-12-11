@@ -1,220 +1,169 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { NavLink, Outlet } from 'react-router-dom';
-import '../css/dashboard/dashboard.css';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import {
+  LuLayoutDashboard,
+  LuTicket,
+  LuScanLine,
+  LuShip,
+  LuReceipt,
+  LuUsers,
+  LuBarChart3,
+  LuHistory,
+  LuSettings,
+  LuLifeBuoy,
+} from 'react-icons/lu';
 import '../css/components.css';
 import logo from '../assets/kcq.png';
-import dashboardIcon from '../assets/dashboard.png';
-import issueTicketIcon from '../assets/issueticket.png';
-import manageTicketsIcon from '../assets/managetickets.png';
-import manageTripsIcon from '../assets/managetrips.png';
-import profileIcon from '../assets/profile.png';
-import reportsIcon from '../assets/reports.png';
-import settingsIcon from '../assets/setting.png';
-import needHelpIcon from '../assets/needhelp.png'; // Reusing the needhelp icon for logs
-import scannerIcon from '../assets/issueticket.png'; // Using issue ticket icon temporarily for scanner
+import Topbar from './navbar/navbar';
+
+const MOBILE_BREAKPOINT = 768;
+const COLLAPSE_KEY = 'kcqSidebarCollapsed';
+
+// Sidebar groups, in the order of the approved mockup.
+const NAV_GROUPS = [
+  {
+    label: 'Operations',
+    items: [
+      { to: '/dashboard', label: 'Dashboard', icon: LuLayoutDashboard },
+      { to: '/issue-ticket', label: 'Issue Ticket', icon: LuTicket, match: ['/checkout', '/ticket'] },
+      { to: '/scanner', label: 'Ticket Scanner', icon: LuScanLine },
+    ],
+  },
+  {
+    label: 'Trips & Tickets',
+    items: [
+      { to: '/manage-trips', label: 'Manage Trips', icon: LuShip, match: ['/trip-details', '/addtrip'] },
+      { to: '/manage-tickets', label: 'Manage Tickets', icon: LuReceipt, match: ['/ticket-details'] },
+    ],
+  },
+  {
+    label: 'People',
+    items: [
+      { to: '/passenger', label: 'Passengers', icon: LuUsers, match: ['/passenger-info', '/add-passenger'] },
+    ],
+  },
+  {
+    label: 'Insights',
+    items: [
+      { to: '/reports', label: 'Reports', icon: LuBarChart3 },
+      { to: '/logs', label: 'Activity Logs', icon: LuHistory },
+    ],
+  },
+];
+
+const NAV_BOTTOM = [
+  { to: '/settings', label: 'Settings', icon: LuSettings, match: ['/profile'] },
+  { to: '/need-help', label: 'Need Help', icon: LuLifeBuoy },
+];
+
+const isMobileWidth = () => window.innerWidth <= MOBILE_BREAKPOINT;
+
+function isItemActive(item, pathname) {
+  if (pathname === item.to || pathname.startsWith(`${item.to}/`)) return true;
+  return (item.match || []).some((p) => pathname === p || pathname.startsWith(`${p}/`));
+}
+
+function NavItem({ item, pathname, onNavigate }) {
+  const Icon = item.icon;
+  const active = isItemActive(item, pathname);
+  return (
+    <li>
+      <NavLink
+        to={item.to}
+        className={`kcq-nav-item${active ? ' active' : ''}`}
+        aria-current={active ? 'page' : undefined}
+        aria-label={item.label}
+        onClick={onNavigate}
+      >
+        <Icon size={18} strokeWidth={1.75} aria-hidden="true" />
+        <span className="kcq-nav-text">{item.label}</span>
+        <span className="kcq-nav-tip" role="tooltip">{item.label}</span>
+      </NavLink>
+    </li>
+  );
+}
 
 function Components() {
-  const [isSidebarExpanded, setIsSidebarExpanded] = useState(window.innerWidth > 768);
-  const [isMobileView, setIsMobileView] = useState(window.innerWidth <= 768);
-  const [isSidebarClosed, setIsSidebarClosed] = useState(false);
+  const { pathname } = useLocation();
+  const [isMobile, setIsMobile] = useState(isMobileWidth());
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem(COLLAPSE_KEY) === '1');
+  const [mobileOpen, setMobileOpen] = useState(false);
 
-  // Function to toggle sidebar between expanded and collapsed states
-  const toggleSidebar = useCallback(() => {
-    if (isMobileView) {
-      // In mobile view, toggle between fully closed and expanded
-      setIsSidebarClosed(prevClosed => !prevClosed);
-      setIsSidebarExpanded(prevClosed => !prevClosed);
-    } else {
-      // In desktop view, toggle between collapsed (mini) and expanded
-      setIsSidebarExpanded(prevExpanded => !prevExpanded);
-      setIsSidebarClosed(false); // Always ensure it's not fully closed on desktop
-    }
-  }, [isMobileView]);
-
-  // Function to close the sidebar completely
-  const closeSidebar = useCallback(() => {
-    setIsSidebarExpanded(false);
-    setIsSidebarClosed(true);
-  }, []);
-
-  // Resize handler to adjust sidebar state based on screen width
-  const handleResize = useCallback(() => {
-    const newIsMobileView = window.innerWidth <= 768;
-    setIsMobileView(newIsMobileView);
-    
-    if (window.innerWidth > 768) {
-      setIsSidebarExpanded(true);
-      setIsSidebarClosed(false);
-    } else {
-      setIsSidebarExpanded(false);
-    }
-  }, []);
-
-  // Close sidebar when overlay is clicked on mobile view
-  const handleOverlayClick = useCallback(() => {
-    if (isMobileView) {
-      closeSidebar();
-    }
-  }, [isMobileView, closeSidebar]);
-
-  // Setup event listeners including custom toggleSidebar event from navbar
   useEffect(() => {
+    const handleResize = () => {
+      const mobile = isMobileWidth();
+      setIsMobile(mobile);
+      if (!mobile) setMobileOpen(false);
+    };
     window.addEventListener('resize', handleResize);
-    
-    // Listen for the custom toggleSidebar event from navbar
-    const handleCustomToggle = () => {
-      toggleSidebar();
-    };
-    
-    document.addEventListener('toggleSidebar', handleCustomToggle);
-    
-    return () => {
-      window.removeEventListener('resize', handleResize);
-      document.removeEventListener('toggleSidebar', handleCustomToggle);
-    };
-  }, [toggleSidebar]); // Add toggleSidebar as a dependency
-  
-  // Setup menu icon click handler - this is a fallback in case the navbar event doesn't work
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
+  // Close the mobile drawer after navigating.
   useEffect(() => {
-    // Add event listener for the menu icon in navbar
-    const menuIcon = document.querySelector('.sidebar-toggle');
-    if (menuIcon) {
-      const handleMenuClick = (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        toggleSidebar();
-      };
-      
-      // Remove previous event listener to avoid duplicates
-      menuIcon.removeEventListener('click', handleMenuClick);
-      // Add new event listener
-      menuIcon.addEventListener('click', handleMenuClick);
-      
-      return () => {
-        // Clean up event listener
-        menuIcon.removeEventListener('click', handleMenuClick);
-      };
+    setMobileOpen(false);
+  }, [pathname]);
+
+  const toggleSidebar = useCallback(() => {
+    if (isMobile) {
+      setMobileOpen((open) => !open);
+      return;
     }
-  }, [isSidebarExpanded, isSidebarClosed, isMobileView, toggleSidebar]); // Add toggleSidebar to dependencies
+    setCollapsed((prev) => {
+      const next = !prev;
+      localStorage.setItem(COLLAPSE_KEY, next ? '1' : '0');
+      return next;
+    });
+  }, [isMobile]);
+
+  const closeMobile = useCallback(() => setMobileOpen(false), []);
+
+  const sidebarClass = [
+    'kcq-sidebar',
+    collapsed && !isMobile ? 'is-collapsed' : '',
+    isMobile && mobileOpen ? 'is-mobile-open' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
 
   return (
-    <div className="container-fluid">
-      {isMobileView && isSidebarExpanded && (
-        <div className="overlay visible" onClick={handleOverlayClick}></div>
-      )}
-      <div className="row">
-        <div
-          className={`sidebar ${isSidebarExpanded ? 'expanded' : 'collapsed'} ${isSidebarClosed ? 'closed' : ''}`}
-        >
-          <div className="sidebar-header">
-            {isSidebarExpanded && <img src={logo} alt="KCQ Logo" className="sidebar-logo" />}
-            {!isMobileView && isSidebarExpanded && (
-              <button onClick={closeSidebar} className="btn-close-sidebar">
-                X
-              </button>
-            )}
-          </div>
+    <div className="kcq-app">
+      {isMobile && mobileOpen && <div className="kcq-overlay" onClick={closeMobile} aria-hidden="true" />}
 
-          <ul className="nav flex-column">
-            <li className="nav-item">
-              <NavLink
-                to="/dashboard"
-                className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
-              >
-                <img src={dashboardIcon} alt="Dashboard" className="sidebar-icon" />
-                {isSidebarExpanded && <span>Dashboard</span>}
-              </NavLink>
-            </li>
-            <li className="nav-item">
-              <NavLink
-                to="/issue-ticket"
-                className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
-              >
-                <img src={issueTicketIcon} alt="Issue Ticket" className="sidebar-icon" />
-                {isSidebarExpanded && <span>Issue Ticket</span>}
-              </NavLink>
-            </li>
-            <li className="nav-item">
-              <NavLink
-                to="/manage-trips"
-                className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
-              >
-                <img src={manageTripsIcon} alt="Manage Trips" className="sidebar-icon" />
-                {isSidebarExpanded && <span>Manage Trips</span>}
-              </NavLink>
-            </li>
-            <li className="nav-item">
-              <NavLink
-                to="/manage-tickets"
-                className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
-              >
-                <img src={manageTicketsIcon} alt="Manage Tickets" className="sidebar-icon" />
-                {isSidebarExpanded && <span>Manage Tickets</span>}
-              </NavLink>
-            </li>
-            <li className="nav-item">
-              <NavLink
-                to="/scanner"
-                className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
-              >
-                <img src={scannerIcon} alt="Ticket Scanner" className="sidebar-icon" />
-                {isSidebarExpanded && <span>Ticket Scanner</span>}
-              </NavLink>
-            </li>
-            <li className="nav-item">
-              <NavLink
-                to="/passenger"
-                className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
-              >
-                <img src={profileIcon} alt="Profile" className="sidebar-icon" />
-                {isSidebarExpanded && <span>Passenger</span>}
-              </NavLink>
-            </li>
-            <li className="nav-item">
-              <NavLink
-                to="/reports"
-                className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
-              >
-                <img src={reportsIcon} alt="Reports" className="sidebar-icon" />
-                {isSidebarExpanded && <span>Reports</span>}
-              </NavLink>
-            </li>
-            <li className="nav-item">
-              <NavLink
-                to="/settings"
-                className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
-              >
-                <img src={settingsIcon} alt="Settings" className="sidebar-icon" />
-                {isSidebarExpanded && <span>Settings</span>}
-              </NavLink>
-            </li>
-            <li className="nav-item">
-              <NavLink
-                to="/logs"
-                className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
-              >
-                <img src={needHelpIcon} alt="Logs" className="sidebar-icon" />
-                {isSidebarExpanded && <span>Logs</span>}
-              </NavLink>
-            </li>
-          </ul>
+      <aside className={sidebarClass} aria-label="Main navigation">
+        <NavLink to="/dashboard" className="kcq-sidebar-brand" aria-label="KCQ Express home">
+          <img src={logo} alt="" />
+          {!(collapsed && !isMobile) && <span>KCQ Express</span>}
+        </NavLink>
 
-          <div className="d-flex align-items-center need-help">
-            <NavLink
-              to="/need-help"
-              className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
-            >
-              <img src={needHelpIcon} alt="Need Help" className="sidebar-icon" />
-              {isSidebarExpanded && <span className="ms-2">Need Help?</span>}
-            </NavLink>
-          </div>
-        </div>
+        <nav>
+          {NAV_GROUPS.map((group) => (
+            <ul className="kcq-nav-group" key={group.label} aria-label={group.label}>
+              <li className="kcq-nav-label" aria-hidden="true">{group.label}</li>
+              {group.items.map((item) => (
+                <NavItem key={item.to} item={item} pathname={pathname} onNavigate={closeMobile} />
+              ))}
+            </ul>
+          ))}
+        </nav>
 
-        <div
-          className={`main-content ${isSidebarClosed ? 'closed' : isSidebarExpanded ? 'expanded' : 'collapsed'} col p-4`}
-        >
+        <div className="kcq-sidebar-spacer" />
+
+        <ul className="kcq-nav-group kcq-sidebar-bottom">
+          {NAV_BOTTOM.map((item) => (
+            <NavItem key={item.to} item={item} pathname={pathname} onNavigate={closeMobile} />
+          ))}
+        </ul>
+      </aside>
+
+      <div className="kcq-main">
+        <Topbar
+          onToggleSidebar={toggleSidebar}
+          sidebarCollapsed={isMobile ? !mobileOpen : collapsed}
+        />
+        <main className="kcq-content" id="main-content">
           <Outlet />
-        </div>
+        </main>
       </div>
     </div>
   );

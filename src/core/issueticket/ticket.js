@@ -1,23 +1,23 @@
 import React, { useRef, useEffect, useState } from "react";
-import { Card, Row, Col, Container, Badge, Button } from "react-bootstrap";
-import { useLocation } from "react-router-dom";
-import "bootstrap/dist/css/bootstrap.min.css";
-import moment from "moment";
+import { Link, useLocation } from "react-router-dom";
 import axios from 'axios';
 import QRCode from 'qrcode.react';
+import { LuBanknote, LuPrinter, LuScissors, LuTicket } from 'react-icons/lu';
 import '../../css/issueticket/ticket.css';
+import { API_BASE_URL } from '../../config';
+import EmptyState from '../../components/ui/EmptyState';
+import { peso, formatDate, formatTime } from '../../utils/format';
+import gcashLogo from '../../assets/gcash-logo.png';
+import mayaLogo from '../../assets/maya-logo.png';
 
-// Define consistent colors for the application
-const THEME = {
-  primary: '#0a215a',  // Dark blue
-  secondary: '#071c4d', // Darker variant
-  accent: '#e8f0fe',
-  success: '#34a853',
-  danger: '#ea4335',
-  warning: '#fbbc04',
-  dark: '#071440', 
-  light: '#f8f9fa'
+// Payment chips for the on-screen print job panel (never printed).
+const PAYMENT_CHIPS = {
+  CASH: { label: 'Cash' },
+  GCASH: { label: 'GCash', logo: gcashLogo },
+  MAYA: { label: 'Maya', logo: mayaLogo },
 };
+
+const capitalize = (value) => (value ? value.charAt(0).toUpperCase() + value.slice(1) : '');
 
 const Ticket = () => {
   const location = useLocation();
@@ -32,9 +32,18 @@ const Ticket = () => {
 
   if (!ticketsToPrint.length) {
     return (
-      <Container className="my-4">
-        <div className="alert alert-warning">No ticket data available</div>
-      </Container>
+      <section className="kcq-card">
+        <EmptyState
+          icon={LuTicket}
+          title="No ticket data available"
+          text="Generate tickets from Checkout to print them here."
+          action={
+            <Link to="/issue-ticket" className="btn btn-outline btn-sm">
+              Go to Issue Ticket
+            </Link>
+          }
+        />
+      </section>
     );
   }
 
@@ -47,22 +56,11 @@ const Ticket = () => {
     return 'N/A';
   };
 
-  const getPaymentMethodIcon = (method) => {
-    switch(method) {
-      case 'GCASH':
-        return <i className="fas fa-mobile-alt" style={{ color: THEME.primary }}></i>;
-      case 'MAYA':
-        return <i className="fas fa-credit-card" style={{ color: THEME.danger }}></i>;
-      default:
-        return <i className="fas fa-money-bill-wave" style={{ color: THEME.success }}></i>;
-    }
-  };
-
   const getTripDetails = async (ticket) => {
     if (!ticket.trip || typeof ticket.trip === 'number') {
       const token = localStorage.getItem('accessToken');
       try {
-        const response = await axios.get(`${process.env.REACT_APP_API_BASE_URL}/api/trips/${ticket.trip}/`, {
+        const response = await axios.get(`${API_BASE_URL}/api/trips/${ticket.trip}/`, {
           headers: {
             Authorization: `Token ${token}`,
           },
@@ -87,13 +85,13 @@ const Ticket = () => {
     setTimeout(() => {
       // Save the current document title
       const originalTitle = document.title;
-      
+
       // Change title for the print job
       document.title = `KCQ Express Ticket - ${ticketsToPrint[0]?.ticket_number || 'Ticket'}`;
-      
+
       // Print the document
       window.print();
-      
+
       // Restore the original title
       setTimeout(() => {
         document.title = originalTitle;
@@ -101,191 +99,240 @@ const Ticket = () => {
     }, 300);
   };
 
+  // ---- Display values for the on-screen print job panel ----
+  const ticketWord = ticketsToPrint.length === 1 ? 'ticket' : 'tickets';
+  const firstTicket = ticketsToPrint[0];
+  const payment = PAYMENT_CHIPS[firstTicket?.payment_method];
+
   return (
-    <Container className="my-4">
-      {ticketsToPrint.map((ticket, index) => {
-        // Format the departure and arrival times
-        const departureTime = ticket.trip?.departure_time ? 
-          moment(ticket.trip.departure_time).format('h:mm A') : 'N/A';
-        const arrivalTime = ticket.trip?.arrival_time ? 
-          moment(ticket.trip.arrival_time).format('h:mm A') : 'N/A';
-        const date = ticket.trip?.departure_time ? 
-          moment(ticket.trip.departure_time).format('DD.MM.YY') : 'N/A';
-
-        return (
-          <div key={index} className="printable-ticket" ref={ticketRef}>
-            <div className="ticket-container">
-              {/* Main Ticket Container */}
-              <div className="ticket-main">
-                {/* Passenger Section - Blue bordered design */}
-                <div className="passenger-section">
-                  <div className="passenger-header">
-                    Passenger
-                  </div>
-                  <div className="passenger-name">
-                    {getPassengerName(ticket).toUpperCase()}
-                  </div>
-                  
-                  <div className="passenger-details">
-                    <div className="detail-row">
-                      <div className="detail-cell">
-                        <div className="detail-label">Departure Time</div>
-                        <div className="detail-value">{departureTime}</div>
-                      </div>
-                      <div className="detail-cell">
-                        <div className="detail-label">Arrival Time</div>
-                        <div className="detail-value">{arrivalTime}</div>
-                      </div>
-                    </div>
-                    
-                    <div className="detail-row">
-                      <div className="detail-cell">
-                        <div className="detail-label">Date</div>
-                        <div className="detail-value">{date}</div>
-                      </div>
-                      <div className="detail-cell">
-                        <div className="detail-label">ID</div>
-                        <div className="detail-value">{ticket.ticket_number}</div>
-                      </div>
-                    </div>
-                    
-                    <div className="detail-row">
-                      <div className="detail-cell">
-                        <div className="detail-label">From</div>
-                        <div className="detail-value">{ticket.trip?.origin}</div>
-                      </div>
-                      <div className="detail-cell">
-                        <div className="detail-label">To</div>
-                        <div className="detail-value">{ticket.trip?.destination}</div>
-                      </div>
-                    </div>
-                    
-                    <div className="detail-row">
-                      <div className="detail-cell">
-                        <div className="detail-label">Type</div>
-                        <div className="detail-value text-capitalize">{ticket.age_group}</div>
-                      </div>
-                      <div className="detail-cell">
-                        <div className="detail-label">Seat</div>
-                        <div className="detail-value">{ticket.seat_number}</div>
-                      </div>
-                    </div>
-                    
-                    {ticket.baggage_ticket && (
-                      <div className="detail-row">
-                        <div className="detail-cell">
-                          <div className="detail-label">Baggage</div>
-                          <div className="detail-value">
-                            {ticket.baggage ? 
-                              `${formatDecimal(ticket.baggage.weight)}kg ${parseFloat(ticket.baggage.excess_weight) > 0 ? 
-                                `(Excess: ${formatDecimal(ticket.baggage.excess_weight)}kg)` : 
-                                '(Within free allowance)'}` : 
-                              'Yes'}
-                          </div>
-                        </div>
-                        <div className="detail-cell">
-                          <div className="detail-label">Vessel</div>
-                          <div className="detail-value">KCQ Express</div>
-                        </div>
-                      </div>
-                    )}
-                    
-                    {!ticket.baggage_ticket && (
-                      <div className="detail-row">
-                        <div className="detail-cell full-width">
-                          <div className="detail-label">Vessel</div>
-                          <div className="detail-value">KCQ Express</div>
-                        </div>
-                      </div>
-                    )}
-                    
-                  </div>
-                </div>
-                
-                {/* Separation line for cutting */}
-                <div className="ticket-separation"></div>
-                
-                {/* Staff Section - Navy header with compact layout */}
-                <div className="staff-section">
-                  <div className="staff-header">
-                    <div className="company-logo">
-                      <i className="fas fa-ship"></i> KCQ EXPRESS
-                    </div>
-                    <div className="ticket-id">
-                      {ticket.ticket_number}
-                    </div>
-                  </div>
-                  
-                  <div className="staff-content">
-                    <div className="staff-info">
-                      <div className="staff-row">
-                        <div className="staff-label">Passenger:</div>
-                        <div className="staff-value">{getPassengerName(ticket)}</div>
-                      </div>
-                      <div className="staff-row">
-                        <div className="staff-label">Trip:</div>
-                        <div className="staff-value">{ticket.trip?.origin} to {ticket.trip?.destination}</div>
-                      </div>
-                      <div className="staff-row">
-                        <div className="staff-label">Date:</div>
-                        <div className="staff-value">{date}</div>
-                      </div>
-                      <div className="staff-row">
-                        <div className="staff-label">Time:</div>
-                        <div className="staff-value">{departureTime}</div>
-                      </div>
-                      <div className="staff-row">
-                        <div className="staff-label">Seat:</div>
-                        <div className="staff-value">{ticket.seat_number}</div>
-                      </div>
-                      <div className="staff-row">
-                        <div className="staff-label">Type:</div>
-                        <div className="staff-value text-capitalize">{ticket.age_group}</div>
-                      </div>
-                      {ticket.baggage_ticket && (
-                        <div className="staff-row">
-                          <div className="staff-label">Baggage:</div>
-                          <div className="staff-value">
-                            {ticket.baggage ? 
-                              `${formatDecimal(ticket.baggage.weight)}kg ${parseFloat(ticket.baggage.excess_weight) > 0 ? 
-                                `(Excess: ${formatDecimal(ticket.baggage.excess_weight)}kg)` : 
-                                ''}` : 
-                              'Yes'}
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                    
-                    <div className="staff-qr">
-                      <QRCode 
-                        value={ticket.ticket_number || `T-${Date.now()}`} 
-                        size={50}
-                        level="M"
-                        includeMargin={false}
-                        bgColor="#fff"
-                        fgColor="#000000"
-                        renderAs="svg"
-                      />
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Print Button - Will be hidden during printing */}
-              <div className="text-center mt-3 print-button">
-                <Button 
-                  onClick={handlePrint}
-                  variant="primary"
-                  className="print-btn"
-                >
-                  <i className="fas fa-print"></i> Print Ticket
-                </Button>
-              </div>
-            </div>
+    <div className="print-layout">
+      <section className="kcq-card print-preview" aria-labelledby="print-preview-title">
+        <div className="kcq-card-head print-preview-head">
+          <div className="kcq-card-head-text">
+            <h2 id="print-preview-title" className="kcq-card-title">Print preview</h2>
+            <p className="kcq-card-sub">Thermal receipt · black on white</p>
           </div>
-        );
-      })}
-    </Container>
+        </div>
+
+        <div className="print-stage">
+          <div className="print-sheet">
+            {ticketsToPrint.map((ticket, index) => {
+              // Format the departure and arrival times (Asia/Manila)
+              const departureTime = ticket.trip?.departure_time ?
+                formatTime(ticket.trip.departure_time) : 'N/A';
+              const arrivalTime = ticket.trip?.arrival_time ?
+                formatTime(ticket.trip.arrival_time) : 'N/A';
+              const date = ticket.trip?.departure_time ?
+                formatDate(ticket.trip.departure_time) : 'N/A';
+
+              return (
+                <article
+                  key={index}
+                  className="print-ticket"
+                  ref={ticketRef}
+                  aria-label={`Ticket ${ticket.ticket_number}`}
+                >
+                  {/* Passenger part */}
+                  <header className="print-head">
+                    <span className="print-brand">KCQ EXPRESS</span>
+                    <span className="print-kicker">Passenger ticket</span>
+                  </header>
+
+                  <div className="print-passenger">
+                    <span className="print-label">Passenger</span>
+                    <span className="print-name">{getPassengerName(ticket).toUpperCase()}</span>
+                  </div>
+
+                  <div className="print-grid">
+                    <div className="print-cell">
+                      <span className="print-label">Departure</span>
+                      <span className="print-value is-lg">{departureTime}</span>
+                    </div>
+                    <div className="print-cell">
+                      <span className="print-label">Arrival</span>
+                      <span className="print-value is-lg">{arrivalTime}</span>
+                    </div>
+                    <div className="print-cell">
+                      <span className="print-label">Date</span>
+                      <span className="print-value">{date}</span>
+                    </div>
+                    <div className="print-cell">
+                      <span className="print-label">Ticket ID</span>
+                      <span className="print-value">{ticket.ticket_number}</span>
+                    </div>
+                    <div className="print-cell">
+                      <span className="print-label">From</span>
+                      <span className="print-value">{ticket.trip?.origin}</span>
+                    </div>
+                    <div className="print-cell">
+                      <span className="print-label">To</span>
+                      <span className="print-value">{ticket.trip?.destination}</span>
+                    </div>
+                    <div className="print-cell">
+                      <span className="print-label">Type</span>
+                      <span className="print-value print-cap">{ticket.age_group}</span>
+                    </div>
+                    <div className="print-cell">
+                      <span className="print-label">Seat</span>
+                      <span className="print-value">{ticket.seat_number}</span>
+                    </div>
+
+                    {ticket.baggage_ticket && (
+                      <>
+                        <div className="print-cell">
+                          <span className="print-label">Baggage</span>
+                          <span className="print-value is-sm">
+                            {ticket.baggage ?
+                              `${formatDecimal(ticket.baggage.weight)}kg ${parseFloat(ticket.baggage.excess_weight) > 0 ?
+                                `(Excess: ${formatDecimal(ticket.baggage.excess_weight)}kg)` :
+                                '(Within free allowance)'}` :
+                              'Yes'}
+                          </span>
+                        </div>
+                        <div className="print-cell">
+                          <span className="print-label">Vessel</span>
+                          <span className="print-value is-sm">KCQ Express</span>
+                        </div>
+                      </>
+                    )}
+
+                    {!ticket.baggage_ticket && (
+                      <div className="print-cell is-full">
+                        <span className="print-label">Vessel</span>
+                        <span className="print-value is-sm">KCQ Express</span>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Separation line for cutting */}
+                  <div className="print-tear" aria-hidden="true">
+                    <LuScissors size={14} strokeWidth={1.75} />
+                    <span className="print-tear-line" />
+                    <span className="print-tear-text">Tear here</span>
+                    <span className="print-tear-line" />
+                  </div>
+
+                  {/* Staff stub */}
+                  <div className="print-stub">
+                    <div className="print-stub-head">
+                      <span className="print-stub-brand">KCQ EXPRESS</span>
+                      <span className="print-stub-no">{ticket.ticket_number}</span>
+                    </div>
+                    <div className="print-stub-body">
+                      <dl className="print-stub-dl">
+                        <dt>Passenger</dt>
+                        <dd>{getPassengerName(ticket)}</dd>
+                        <dt>Trip</dt>
+                        <dd>{ticket.trip?.origin} to {ticket.trip?.destination}</dd>
+                        <dt>Date</dt>
+                        <dd>{date}</dd>
+                        <dt>Time</dt>
+                        <dd>{departureTime}</dd>
+                        <dt>Seat</dt>
+                        <dd>{ticket.seat_number}</dd>
+                        <dt>Type</dt>
+                        <dd className="print-cap">{ticket.age_group}</dd>
+                        {ticket.baggage_ticket && (
+                          <>
+                            <dt>Baggage</dt>
+                            <dd>
+                              {ticket.baggage ?
+                                `${formatDecimal(ticket.baggage.weight)}kg ${parseFloat(ticket.baggage.excess_weight) > 0 ?
+                                  `(Excess: ${formatDecimal(ticket.baggage.excess_weight)}kg)` :
+                                  ''}` :
+                                'Yes'}
+                            </dd>
+                          </>
+                        )}
+                      </dl>
+                      <div className="print-qr">
+                        <QRCode
+                          value={ticket.ticket_number || `T-${Date.now()}`}
+                          size={88}
+                          level="M"
+                          includeMargin={false}
+                          bgColor="#fff"
+                          fgColor="#000000"
+                          renderAs="svg"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* Print job panel: on screen only, hidden when printing */}
+      <aside className="print-aside" aria-label="Print job">
+        <section className="kcq-card" aria-labelledby="print-job-title">
+          <div className="kcq-card-head">
+            <h2 id="print-job-title" className="kcq-card-title">Print job</h2>
+            <span className="print-job-count">{ticketsToPrint.length} {ticketWord}</span>
+          </div>
+
+          <ul className="print-job-list">
+            {ticketsToPrint.map((ticket, index) => (
+              <li key={index} className="print-job-item">
+                <span className="kcq-icon-tile is-sm" aria-hidden="true">
+                  <LuTicket size={16} strokeWidth={1.75} />
+                </span>
+                <span className="print-job-text">
+                  <span className="kcq-strong">{getPassengerName(ticket)}</span>
+                  <span className="print-job-meta">
+                    {ticket.ticket_number} · Seat {ticket.seat_number} · {capitalize(ticket.age_group)}
+                  </span>
+                </span>
+                {ticket.price !== undefined && ticket.price !== null && (
+                  <span className="print-job-price">{peso(ticket.price)}</span>
+                )}
+              </li>
+            ))}
+          </ul>
+
+          {payment && (
+            <dl className="print-job-payment">
+              <dt>Payment</dt>
+              <dd>
+                <span className="kcq-chip">
+                  {payment.logo ? (
+                    <img src={payment.logo} alt="" className="print-job-chip-logo" />
+                  ) : (
+                    <LuBanknote size={14} strokeWidth={1.75} aria-hidden="true" />
+                  )}
+                  {payment.label}
+                </span>
+              </dd>
+              {firstTicket.payment_method === 'CASH' && firstTicket.cash_amount != null && (
+                <>
+                  <dt>Cash received</dt>
+                  <dd>{peso(firstTicket.cash_amount)}</dd>
+                </>
+              )}
+              {firstTicket.payment_method !== 'CASH' && firstTicket.payment_reference && (
+                <>
+                  <dt>Reference no.</dt>
+                  <dd>{firstTicket.payment_reference}</dd>
+                </>
+              )}
+            </dl>
+          )}
+
+          <div className="print-job-foot">
+            <span className="print-job-printer">
+              <LuPrinter size={16} strokeWidth={1.75} aria-hidden="true" />
+              Thermal receipt printer
+            </span>
+            <button type="button" className="btn btn-primary print-job-button" onClick={handlePrint}>
+              <LuPrinter size={16} strokeWidth={1.75} aria-hidden="true" />
+              Print {ticketWord}
+            </button>
+          </div>
+        </section>
+      </aside>
+    </div>
   );
 };
 

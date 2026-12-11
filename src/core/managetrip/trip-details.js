@@ -1,22 +1,83 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Container, Row, Col, Card, Button, Table, Badge, Spinner, Alert, Modal, Form } from 'react-bootstrap';
+import { Modal } from 'react-bootstrap';
 import axios from 'axios';
-import Navbar from '../navbar/navbar';
-import '../../css/components.css';
+import {
+  LuArrowLeft,
+  LuArrowRight,
+  LuCalendarClock,
+  LuLock,
+  LuAnchor,
+  LuMapPin,
+  LuShip,
+  LuUsers,
+  LuEye,
+  LuClock,
+  LuAlertCircle,
+  LuCheckCircle2,
+  LuLoader2,
+} from 'react-icons/lu';
 import '../../css/managetrip/tripdetails.css';
-import boatLogo from '../../assets/boatlogo.png';
+import { API_BASE_URL } from '../../config';
+import StatusBadge from '../../components/ui/StatusBadge';
+import EmptyState from '../../components/ui/EmptyState';
+import { Skeleton, SkeletonRows } from '../../components/ui/Skeleton';
+import { formatDate, formatTime, formatDateTime, formatDuration, manilaInputToISO } from '../../utils/format';
 
-// Define theme colors
-const THEME = {
-  primary: '#0a215a',  // Dark blue from the current design
-  secondary: '#071c4d', // Darker variant
-  accent: '#e8f0fe',
-  success: '#34a853',
-  danger: '#ea4335',
-  warning: '#fbbc04',
-  light: '#f8f9fa'
+const ICON = { size: 16, strokeWidth: 1.75, 'aria-hidden': true };
+
+// The schedule inputs hold Manila wall-clock time ("YYYY-MM-DDTHH:mm", see
+// formatDateTimeForInput). Read them as +08:00 so the preview shows exactly what was typed.
+const fromManilaInput = (value) => {
+  if (!value) return null;
+  const withSeconds = value.length === 16 ? `${value}:00` : value;
+  const date = new Date(`${withSeconds}+08:00`);
+  return Number.isNaN(date.getTime()) ? null : date;
 };
+
+function RouteText({ origin, destination }) {
+  return (
+    <>
+      {origin}
+      <LuArrowRight className="tripd-route-arrow" strokeWidth={1.75} aria-hidden="true" />
+      <span className="kcq-sr-only">to</span>
+      {destination}
+    </>
+  );
+}
+
+// Placeholder while the trip loads (replaces the old "Trip not found" flash).
+function TripDetailsSkeleton() {
+  return (
+    <>
+      <div className="tripd-head" aria-busy="true">
+        <div className="tripd-head-text">
+          <Skeleton width={280} height={24} />
+          <Skeleton width={160} />
+        </div>
+      </div>
+      <div className="tripd-grid">
+        {[0, 1].map((i) => (
+          <section key={i} className="kcq-card kcq-card-pad tripd-card" aria-busy="true">
+            <Skeleton width={90} height={16} />
+            <Skeleton width="100%" height={84} />
+            <Skeleton width="60%" />
+          </section>
+        ))}
+      </div>
+      <section className="kcq-card" aria-busy="true">
+        <div className="kcq-card-head">
+          <Skeleton width={110} height={16} />
+        </div>
+        <table className="kcq-table">
+          <tbody>
+            <SkeletonRows rows={3} cols={6} />
+          </tbody>
+        </table>
+      </section>
+    </>
+  );
+}
 
 function TripDetails() {
   const { id } = useParams();
@@ -36,7 +97,7 @@ function TripDetails() {
     const fetchTripDetails = async () => {
       const token = localStorage.getItem('accessToken');
       try {
-        const response = await axios.get(`${process.env.REACT_APP_API_BASE_URL}/api/trips/${id}/`, {
+        const response = await axios.get(`${API_BASE_URL}/api/trips/${id}/`, {
           headers: {
             'Content-Type': 'application/json',
             Authorization: `Token ${token}`,
@@ -48,7 +109,7 @@ function TripDetails() {
         try {
           // Try the by-trip endpoint first
           try {
-            const ticketsResponse = await axios.get(`${process.env.REACT_APP_API_BASE_URL}/api/tickets/by-trip/${id}/`, {
+            const ticketsResponse = await axios.get(`${API_BASE_URL}/api/tickets/by-trip/${id}/`, {
               headers: {
                 'Content-Type': 'application/json',
                 Authorization: `Token ${token}`,
@@ -67,7 +128,7 @@ function TripDetails() {
                 if (ticket.passenger && typeof ticket.passenger === 'number') {
                   try {
                     const passengerResponse = await axios.get(
-                      `${process.env.REACT_APP_API_BASE_URL}/api/passengers/${ticket.passenger}/`,
+                      `${API_BASE_URL}/api/passengers/${ticket.passenger}/`,
                       {
                         headers: {
                           'Content-Type': 'application/json',
@@ -92,7 +153,7 @@ function TripDetails() {
             console.warn('By-trip endpoint failed, fetching all tickets as fallback:', byTripError);
             
             // Fetch all tickets and filter by trip ID
-            const allTicketsResponse = await axios.get(`${process.env.REACT_APP_API_BASE_URL}/api/tickets/`, {
+            const allTicketsResponse = await axios.get(`${API_BASE_URL}/api/tickets/`, {
               headers: {
                 'Content-Type': 'application/json',
                 Authorization: `Token ${token}`,
@@ -117,7 +178,7 @@ function TripDetails() {
                 if (ticket.passenger && typeof ticket.passenger === 'number') {
                   try {
                     const passengerResponse = await axios.get(
-                      `${process.env.REACT_APP_API_BASE_URL}/api/passengers/${ticket.passenger}/`,
+                      `${API_BASE_URL}/api/passengers/${ticket.passenger}/`,
                       {
                         headers: {
                           'Content-Type': 'application/json',
@@ -227,38 +288,8 @@ function TripDetails() {
       const token = localStorage.getItem('accessToken');
       
       // Convert local datetimes to Manila timezone (UTC+8) for the API
-      const formatDateForAPI = (localDateString) => {
-        // Create a date object with the given string (already in local time)
-        const localDate = new Date(localDateString);
-        
-        // Create a formatter that will output in Asia/Manila timezone
-        const formatter = new Intl.DateTimeFormat('en-US', {
-          timeZone: 'Asia/Manila',
-          year: 'numeric',
-          month: '2-digit',
-          day: '2-digit',
-          hour: '2-digit',
-          minute: '2-digit',
-          second: '2-digit',
-          hour12: false
-        });
-        
-        // Get parts and construct ISO string with Manila timezone offset (+08:00)
-        const parts = formatter.formatToParts(localDate);
-        const partValues = parts.reduce((acc, part) => {
-          acc[part.type] = part.value;
-          return acc;
-        }, {});
-        
-        const year = partValues.year;
-        const month = partValues.month;
-        const day = partValues.day;
-        const hour = partValues.hour;
-        const minute = partValues.minute;
-        const second = partValues.second;
-        
-        return `${year}-${month}-${day}T${hour}:${minute}:${second}+08:00`;
-      };
+      // Typed values are Philippine time; send them as-is with +08:00.
+      const formatDateForAPI = manilaInputToISO;
       
       // We need to keep the rest of the trip data unchanged
       const updatedTripData = {
@@ -268,7 +299,7 @@ function TripDetails() {
       };
       
       const response = await axios.put(
-        `${process.env.REACT_APP_API_BASE_URL}/api/trips/${id}/`,
+        `${API_BASE_URL}/api/trips/${id}/`,
         updatedTripData,
         {
           headers: {
@@ -318,69 +349,56 @@ function TripDetails() {
 
   const getTripStatusBadge = (tripData) => {
     if (!tripData) return null;
-    
+
     const currentDate = new Date();
     const departureDateTime = new Date(tripData.departure_time);
     const arrivalDateTime = tripData.arrival_time ? new Date(tripData.arrival_time) : null;
 
     let status = 'scheduled';
-    let variant = 'secondary';
-    
+
     if (tripData.status === 'cancelled') {
       status = 'cancelled';
-      variant = 'danger';
     } else if (arrivalDateTime && currentDate > arrivalDateTime) {
       status = 'completed';
-      variant = 'success';
     } else if (currentDate > departureDateTime) {
       status = 'ongoing';
-      variant = 'primary';
     } else {
       status = 'upcoming';
-      variant = 'warning';
     }
 
-    return (
-      <Badge bg={variant} className="px-3 py-2 fs-6">
-        {status.toUpperCase()}
-      </Badge>
-    );
+    // Upcoming = primary · Ongoing = warning (pulsing) · Completed = success · Cancelled = danger
+    return <StatusBadge status={status} size="lg" />;
   };
-  
+
   const getBoardingStatusBadge = (status) => {
-    let variant = 'secondary';
-    let text = 'Not Boarded';
-    
+    // Same mapping as before: anything other than BOARDED / CANCELLED shows "Not boarded".
+    let value = 'NOT_BOARDED';
+
     if (status === 'BOARDED') {
-      variant = 'success';
-      text = 'Boarded';
+      value = 'BOARDED';
     } else if (status === 'CANCELLED') {
-      variant = 'danger';
-      text = 'Cancelled';
+      value = 'CANCELLED';
     }
-    
-    return (
-      <Badge bg={variant} className="py-1 px-2">
-        {text}
-      </Badge>
-    );
+
+    return <StatusBadge status={value} />;
   };
 
+  // Copy for the locked-schedule note, worded by the trip's actual status.
   const getTripStatusText = (tripData) => {
     if (!tripData) return '';
-    
+
     const currentDate = new Date();
     const departureDateTime = new Date(tripData.departure_time);
     const arrivalDateTime = tripData.arrival_time ? new Date(tripData.arrival_time) : null;
 
     if (tripData.status === 'cancelled') {
-      return 'Trip is cancelled';
+      return 'Schedule is locked: this trip is cancelled.';
     } else if (arrivalDateTime && currentDate > arrivalDateTime) {
-      return 'Cannot edit completed trip';
+      return 'Schedule is locked: this trip is completed.';
     } else if (currentDate > departureDateTime) {
-      return 'Cannot edit ongoing trip';
+      return 'Schedule is locked: this trip is ongoing.';
     }
-    
+
     return '';
   };
 
@@ -403,358 +421,335 @@ function TripDetails() {
 
   if (error) {
     return (
-      <>
-        <Navbar />
-        <Container className="mt-5">
-          <Alert variant="danger">{error}</Alert>
-        </Container>
-      </>
+      <div className="kcq-alert tone-bad" role="alert">
+        <LuAlertCircle {...ICON} />
+        <span>{error}</span>
+      </div>
     );
+  }
+
+  if (!trip && loading) {
+    return <TripDetailsSkeleton />;
   }
 
   if (!trip) {
     return (
-      <>
-        <Navbar />
-        <Container className="mt-5">
-          <Alert variant="warning">Trip not found</Alert>
-        </Container>
-      </>
+      <div className="kcq-alert tone-warn" role="alert">
+        <LuAlertCircle {...ICON} />
+        <span>Trip not found</span>
+      </div>
     );
   }
 
-  const displayDepartureTime = new Date(trip.departure_time);
-  const displayArrivalTime = trip.arrival_time ? new Date(trip.arrival_time) : null;
+  const editable = isTripEditable(trip);
+  const boatType = typeof trip.ferry_boat === 'object'
+    ? trip.ferry_boat.name || trip.ferry_boat.slug
+    : trip.ferry_boat || 'N/A';
+
+  // Edit-schedule preview (display only; Save still runs validateScheduleForm).
+  const previewDeparture = fromManilaInput(departureTime);
+  const previewArrival = fromManilaInput(arrivalTime);
+  const previewOk = new Date(arrivalTime) > new Date(departureTime);
 
   return (
     <>
-      <Navbar />
-      <Container className="py-4">
-        <Card className="shadow-sm border-0 mb-4">
-          <Card.Header 
-            className="border-0 py-3" 
-            style={{ backgroundColor: THEME.primary, color: 'white' }}
-          >
-            <div className="d-flex justify-content-between align-items-center">
-              <h2 className="mb-0 fw-bold">Trip Details</h2>
-              <Button 
-                variant="outline-light"
-                style={{ width: "150px" }}
-                onClick={() => navigate('/manage-trips')}
+      <div className="tripd-head">
+        <div className="tripd-head-text">
+          <div className="tripd-title-row">
+            <h2 className="tripd-route">
+              <RouteText origin={trip.origin} destination={trip.destination} />
+            </h2>
+            {getTripStatusBadge(trip)}
+          </div>
+          <p className="tripd-meta">
+            <span className="kcq-tnum">Trip #{trip.id}</span> · {boatType}
+          </p>
+        </div>
+        <button
+          type="button"
+          className="btn btn-ghost"
+          onClick={() => navigate('/manage-trips')}
+        >
+          <LuArrowLeft {...ICON} />
+          All trips
+        </button>
+      </div>
+
+      <div className="tripd-grid">
+        <section className="kcq-card kcq-card-pad tripd-card" aria-labelledby="tripd-schedule-title">
+          <div className="tripd-card-head">
+            <h3 id="tripd-schedule-title" className="kcq-card-title">Schedule</h3>
+            {editable && (
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                onClick={handleOpenScheduleModal}
               >
-                <i className="fas fa-arrow-left me-2"></i>
-                Back to Trips
-              </Button>
-            </div>
-          </Card.Header>
-          
-          <Card.Body className="p-4">
-            <div className="d-flex flex-column flex-md-row align-items-center mb-4">
-              <div className="me-md-4 mb-3 mb-md-0 text-center">
-                <i className="fas fa-ship" style={{ fontSize: "50px", color: THEME.primary }}></i>
-              </div>
-              <div className="flex-grow-1 text-center text-md-start">
-                <h4 className="fw-bold mb-2">
-                  {trip.origin} <i className="fas fa-arrow-right mx-2"></i> {trip.destination}
-                </h4>
-                <p className="text-muted mb-2">
-                  Trip ID: <span className="fw-medium">{trip.id}</span>
-                </p>
-                <div className="mt-2">
-                  {getTripStatusBadge(trip)}
-                </div>
-              </div>
-            </div>
-            
-            <Row className="g-4 mb-4">
-              <Col md={6}>
-                <Card className="h-100 border-0 shadow-sm">
-                  <Card.Body>
-                    <div className="d-flex justify-content-between align-items-center mb-3">
-                      <h5 className="mb-0 fw-bold text-primary" style={{ color: THEME.primary }}>
-                        <i className="fas fa-calendar-alt me-2"></i> Schedule Information
-                      </h5>
-                      {isTripEditable(trip) ? (
-                        <Button 
-                          variant="outline-primary" 
-                          size="sm"
-                          onClick={handleOpenScheduleModal}
-                          className="edit-schedule-btn py-1"
-                        >
-                          <i className="far fa-edit me-1"></i> Edit Schedule
-                        </Button>
-                      ) : (
-                        <div className="status-indicator">
-                          <i className="fas fa-info-circle me-1"></i> 
-                          CANNOT EDIT COMPLETED TRIP
-                        </div>
-                      )}
-                    </div>
-                    <Row>
-                      <Col md={6} className="mb-3">
-                        <Card className="border-0 bg-light">
-                          <Card.Body className="p-3">
-                            <h6 className="text-muted mb-1">Departure</h6>
-                            <div className="d-flex align-items-center">
-                              <i className="fas fa-ship me-2" style={{ color: THEME.primary }}></i>
-                              <div>
-                                <p className="mb-0 fw-bold">{displayDepartureTime.toLocaleDateString('en-PH', { timeZone: 'Asia/Manila' })}</p>
-                                <p className="mb-0">{displayDepartureTime.toLocaleTimeString('en-PH', { timeZone: 'Asia/Manila', hour: '2-digit', minute: '2-digit' })}</p>
-                              </div>
-                            </div>
-                          </Card.Body>
-                        </Card>
-                      </Col>
-                      <Col md={6} className="mb-3">
-                        <Card className="border-0 bg-light">
-                          <Card.Body className="p-3">
-                            <h6 className="text-muted mb-1">Arrival</h6>
-                            <div className="d-flex align-items-center">
-                              <i className="fas fa-ship me-2" style={{ color: THEME.primary }}></i>
-                              <div>
-                                <p className="mb-0 fw-bold">
-                                  {displayArrivalTime ? displayArrivalTime.toLocaleDateString('en-PH', { timeZone: 'Asia/Manila' }) : 'Not specified'}
-                                </p>
-                                <p className="mb-0">
-                                  {displayArrivalTime ? displayArrivalTime.toLocaleTimeString('en-PH', { timeZone: 'Asia/Manila', hour: '2-digit', minute: '2-digit' }) : ''}
-                                </p>
-                              </div>
-                            </div>
-                          </Card.Body>
-                        </Card>
-                      </Col>
-                    </Row>
-                    <hr />
-                    <div className="mb-3">
-                      <h6 className="text-muted mb-1">Journey Duration</h6>
-                      <p className="mb-0 fw-bold">
-                        {displayArrivalTime ? 
-                          `${Math.round((displayArrivalTime - displayDepartureTime) / (1000 * 60 * 60))} hours` : 
-                          'Not specified'
-                        }
-                      </p>
-                    </div>
-                  </Card.Body>
-                </Card>
-              </Col>
-              
-              <Col md={6}>
-                <Card className="h-100 border-0 shadow-sm">
-                  <Card.Body>
-                    <h5 className="mb-3 fw-bold" style={{ color: THEME.primary }}>
-                      <i className="fas fa-ship me-2"></i> Boat Information
-                    </h5>
-                    <Row>
-                      <Col md={6} className="mb-3">
-                        <h6 className="text-muted mb-1">Boat Type</h6>
-                        <p className="fw-bold mb-3">
-                          {typeof trip.ferry_boat === 'object' 
-                            ? trip.ferry_boat.name || trip.ferry_boat.slug 
-                            : trip.ferry_boat || 'N/A'}
-                        </p>
-                        
-                        <h6 className="text-muted mb-1">Available Seats</h6>
-                        <p className="fw-bold">
-                          {trip.available_seats || 'N/A'}
-                        </p>
-                      </Col>
-                      <Col md={6}>
-                        <h6 className="text-muted mb-1">Created By</h6>
-                        <p className="fw-bold mb-3">
-                          {trip.created_by || 'N/A'}
-                        </p>
-                        
-                        <h6 className="text-muted mb-1">Creation Date</h6>
-                        <p className="fw-bold">
-                          {new Date(trip.created_at).toLocaleDateString('en-PH', { timeZone: 'Asia/Manila' })}
-                        </p>
-                      </Col>
-                    </Row>
-                  </Card.Body>
-                </Card>
-              </Col>
-            </Row>
-            
-            {trip.notes && (
-              <Card className="border-0 shadow-sm mb-4">
-                <Card.Body>
-                  <h5 className="mb-3 fw-bold" style={{ color: THEME.primary }}>
-                    <i className="fas fa-sticky-note me-2"></i> Notes
-                  </h5>
-                  <p className="mb-0">{trip.notes}</p>
-                </Card.Body>
-              </Card>
+                <LuCalendarClock size={14} strokeWidth={1.75} aria-hidden="true" />
+                Edit schedule
+              </button>
             )}
-            
-            {/* Passenger List Section */}
-            <Card className="border-0 shadow-sm mb-4">
-              <Card.Body>
-                <h5 className="mb-3 fw-bold" style={{ color: THEME.primary }}>
-                  <i className="fas fa-users me-2"></i> Passengers
-                  <Badge bg="secondary" className="ms-2 px-3 py-1">
-                    {passengers.length}
-                  </Badge>
-                </h5>
-                
-                {passengers.length === 0 ? (
-                  <div className="text-center py-4">
-                    <p className="text-muted mb-0">No passengers booked for this trip yet</p>
-                  </div>
-                ) : (
-                  <div className="table-responsive">
-                    <Table hover className="passenger-table">
-                      <thead>
-                        <tr>
-                          <th>Ticket #</th>
-                          <th>Passenger</th>
-                          <th>Seat</th>
-                          <th>Type</th>
-                          <th>Status</th>
-                          <th>Actions</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {passengers.map((ticket) => (
-                          <tr key={ticket.id}>
-                            <td>{ticket.ticket_number}</td>
-                            <td>
-                              {ticket.passenger?.name || 'Unknown'}
-                            </td>
-                            <td>{ticket.seat_number || 'N/A'}</td>
-                            <td>{ticket.age_group || 'Regular'}</td>
-                            <td>{getBoardingStatusBadge(ticket.boarding_status)}</td>
-                            <td>
-                              <Button 
-                                variant="outline-primary"
-                                size="sm"
-                                className="me-2"
-                                onClick={() => navigate(`/passenger-info/${ticket.passenger?.id}`)}
-                              >
-                                <i className="fas fa-user me-1"></i> View Passenger
-                              </Button>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </Table>
-                  </div>
-                )}
-              </Card.Body>
-            </Card>
-          </Card.Body>
-        </Card>
-      </Container>
-      
+          </div>
+
+          <div className="tripd-timeline">
+            <div className="tripd-tile">
+              <span className="tripd-tile-label">
+                <LuAnchor size={14} strokeWidth={1.75} aria-hidden="true" />
+                Departure
+              </span>
+              <span className="tripd-tile-time">{formatTime(trip.departure_time)}</span>
+              <span className="tripd-tile-date">{formatDate(trip.departure_time)}</span>
+            </div>
+
+            <div className="tripd-duration">
+              <span className="tripd-duration-label">Duration</span>
+              <span className="tripd-duration-line" aria-hidden="true">
+                <span />
+                <LuShip size={16} strokeWidth={1.75} />
+                <span />
+              </span>
+              <span className="tripd-duration-value">
+                {trip.arrival_time ? formatDuration(trip.departure_time, trip.arrival_time) : 'Not specified'}
+              </span>
+            </div>
+
+            <div className="tripd-tile">
+              <span className="tripd-tile-label">
+                <LuMapPin size={14} strokeWidth={1.75} aria-hidden="true" />
+                Arrival
+              </span>
+              <span className="tripd-tile-time">{trip.arrival_time ? formatTime(trip.arrival_time) : '—'}</span>
+              <span className="tripd-tile-date">{trip.arrival_time ? formatDate(trip.arrival_time) : 'Not specified'}</span>
+            </div>
+          </div>
+
+          {!editable && (
+            <div role="note" className="tripd-locked">
+              <LuLock {...ICON} />
+              <span>{getTripStatusText(trip)}</span>
+            </div>
+          )}
+        </section>
+
+        <section className="kcq-card kcq-card-pad tripd-card" aria-labelledby="tripd-boat-title">
+          <div className="tripd-card-head">
+            <h3 id="tripd-boat-title" className="kcq-card-title">Boat</h3>
+          </div>
+          <dl className="tripd-facts">
+            <div>
+              <dt>Boat type</dt>
+              <dd>{boatType}</dd>
+            </div>
+            <div>
+              <dt>Available seats</dt>
+              <dd className="kcq-tnum">{trip.available_seats || 'N/A'}</dd>
+            </div>
+            <div>
+              <dt>Created by</dt>
+              <dd>{trip.created_by || 'N/A'}</dd>
+            </div>
+            <div>
+              <dt>Created on</dt>
+              <dd className="kcq-tnum">{formatDateTime(trip.created_at)}</dd>
+            </div>
+          </dl>
+        </section>
+      </div>
+
+      {trip.notes && (
+        <section className="kcq-card kcq-card-pad tripd-card" aria-labelledby="tripd-notes-title">
+          <h3 id="tripd-notes-title" className="kcq-card-title">Notes</h3>
+          <p className="tripd-notes">{trip.notes}</p>
+        </section>
+      )}
+
+      {/* Passenger List Section */}
+      <section className="kcq-card" aria-labelledby="tripd-pax-title" aria-busy={loading}>
+        <div className="kcq-card-head">
+          <div className="tripd-pax-title">
+            <h3 id="tripd-pax-title" className="kcq-card-title">Passengers</h3>
+            {!loading && (
+              <span className="kcq-badge tone-neu kcq-tnum">
+                {passengers.length}
+                <span className="kcq-sr-only"> passengers</span>
+              </span>
+            )}
+          </div>
+        </div>
+
+        <div className="kcq-table-wrap">
+          <table className="kcq-table tripd-pax-table">
+            <thead>
+              <tr>
+                <th scope="col">Ticket #</th>
+                <th scope="col">Passenger</th>
+                <th scope="col">Seat</th>
+                <th scope="col">Type</th>
+                <th scope="col">Boarding status</th>
+                <th scope="col"><span className="kcq-sr-only">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              {loading ? (
+                <SkeletonRows rows={3} cols={6} />
+              ) : (
+                passengers.map((ticket) => (
+                  <tr key={ticket.id}>
+                    <td className="kcq-tnum">{ticket.ticket_number}</td>
+                    <td className="kcq-cell-strong">
+                      {ticket.passenger?.name || 'Unknown'}
+                    </td>
+                    <td className="kcq-tnum">{ticket.seat_number || 'N/A'}</td>
+                    <td>
+                      <span className="kcq-badge kcq-badge-outline tripd-type">
+                        {ticket.age_group || 'Regular'}
+                      </span>
+                    </td>
+                    <td>{getBoardingStatusBadge(ticket.boarding_status)}</td>
+                    <td className="tripd-pax-action">
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-icon btn-sm"
+                        onClick={() => navigate(`/passenger-info/${ticket.passenger?.id}`)}
+                        title="View passenger"
+                        aria-label={`View passenger ${ticket.passenger?.name || ''}`.trim()}
+                      >
+                        <LuEye {...ICON} />
+                      </button>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        {!loading && passengers.length === 0 && (
+          <EmptyState
+            icon={LuUsers}
+            title="No passengers on this trip yet"
+            text="Tickets issued for this trip will list their passengers here."
+          />
+        )}
+      </section>
+
       {/* Edit Schedule Modal */}
-      <Modal show={showScheduleModal} onHide={handleCloseScheduleModal} centered className="schedule-modal">
-        <Modal.Header className="border-0" style={{ backgroundColor: THEME.primary, color: 'white' }}>
-          <div className="d-flex align-items-center w-100">
-            <i className="fas fa-calendar-alt me-2"></i>
-            <span className="fw-bold">Edit Trip Schedule</span>
+      <Modal
+        show={showScheduleModal}
+        onHide={handleCloseScheduleModal}
+        centered
+        className="tripd-modal"
+        aria-labelledby="tripd-edit-title"
+      >
+        <Modal.Header closeButton>
+          <div className="tripd-modal-head">
+            <Modal.Title as="h2" id="tripd-edit-title">Edit trip schedule</Modal.Title>
+            <p className="tripd-modal-sub">
+              <RouteText origin={trip.origin} destination={trip.destination} /> · Trip #{trip.id}
+            </p>
           </div>
         </Modal.Header>
-        <Modal.Body className="p-4">
-          {updateError && (
-            <Alert variant="danger" className="mb-4">
-              <i className="fas fa-exclamation-circle me-2"></i>
-              {updateError}
-            </Alert>
-          )}
-          
-          {updateSuccess && (
-            <Alert variant="success" className="mb-4">
-              <i className="fas fa-check-circle me-2"></i>
-              Schedule updated successfully!
-            </Alert>
-          )}
-          
-          <Form>
-            <Form.Group className="mb-4" controlId="formDeparture">
-              <Form.Label className="fw-medium">
-                Departure Time <span className="text-danger">*</span>
-              </Form.Label>
-              <div className="input-with-icon">
-                <Form.Control
+        <Modal.Body>
+          <div className="tripd-modal-body">
+            {updateError && (
+              <div className="kcq-alert tone-bad" role="alert">
+                <LuAlertCircle {...ICON} />
+                <span>{updateError}</span>
+              </div>
+            )}
+
+            {updateSuccess && (
+              <div className="kcq-alert tone-ok" role="status">
+                <LuCheckCircle2 {...ICON} />
+                <span>Schedule updated successfully!</span>
+              </div>
+            )}
+
+            <div className="tripd-form-grid">
+              <div className="kcq-field">
+                <label className="kcq-field-label" htmlFor="formDeparture">
+                  Departure time <span className="tripd-req" aria-hidden="true">*</span>
+                </label>
+                <input
+                  id="formDeparture"
                   type="datetime-local"
+                  className="kcq-input"
                   value={departureTime}
                   onChange={(e) => setDepartureTime(e.target.value)}
                   required
-                  className="date-input"
+                  aria-describedby="formDepartureHelp"
                 />
-                <i className="fas fa-calendar-alt"></i>
+                <p id="formDepartureHelp" className="kcq-help">
+                  When the trip will depart from the origin.
+                </p>
               </div>
-              <Form.Text className="text-muted">
-                When the trip will depart from the origin.
-              </Form.Text>
-            </Form.Group>
-            
-            <Form.Group className="mb-4" controlId="formArrival">
-              <Form.Label className="fw-medium">
-                Arrival Time <span className="text-danger">*</span>
-              </Form.Label>
-              <div className="input-with-icon">
-                <Form.Control
+
+              <div className="kcq-field">
+                <label className="kcq-field-label" htmlFor="formArrival">
+                  Arrival time <span className="tripd-req" aria-hidden="true">*</span>
+                </label>
+                <input
+                  id="formArrival"
                   type="datetime-local"
+                  className="kcq-input"
                   value={arrivalTime}
                   onChange={(e) => setArrivalTime(e.target.value)}
                   required
-                  className="date-input"
+                  aria-describedby="formArrivalHelp"
                 />
-                <i className="fas fa-calendar-alt"></i>
+                <p id="formArrivalHelp" className="kcq-help">
+                  Estimated time of arrival at the destination.
+                </p>
               </div>
-              <Form.Text className="text-muted">
-                Estimated time of arrival at the destination.
-              </Form.Text>
-            </Form.Group>
-            
+            </div>
+
             {/* Duration preview */}
             {departureTime && arrivalTime && (
-              <div className="duration-preview">
-                <h6 className="fw-bold mb-2">Duration Preview</h6>
-                <div className="d-flex align-items-center">
-                  <i className="fas fa-clock me-2"></i>
-                  <span>
-                    {Math.round((new Date(arrivalTime) - new Date(departureTime)) / (1000 * 60 * 60))} hours
-                  </span>
+              <div className={`tripd-preview${previewOk ? '' : ' is-error'}`} aria-live="polite">
+                <span className="tripd-preview-icon" aria-hidden="true">
+                  <LuClock size={18} strokeWidth={1.75} />
+                </span>
+                <div className="tripd-preview-text">
+                  <span className="tripd-preview-label">Duration preview</span>
+                  {previewOk ? (
+                    <span className="tripd-preview-range">
+                      {formatDateTime(previewDeparture)} → {formatDateTime(previewArrival)}
+                    </span>
+                  ) : (
+                    <span className="tripd-preview-error">Arrival must be after departure.</span>
+                  )}
                 </div>
+                <span className="tripd-preview-value">
+                  {previewOk ? formatDuration(previewDeparture, previewArrival) : '—'}
+                </span>
               </div>
             )}
-          </Form>
+          </div>
         </Modal.Body>
-        <Modal.Footer className="border-0 pt-0 pb-4 px-4">
-          <Button 
-            variant="secondary" 
+        <Modal.Footer>
+          <button
+            type="button"
+            className="btn btn-outline"
             onClick={handleCloseScheduleModal}
-            className="px-4 cancel-btn"
             disabled={updateLoading}
           >
             Cancel
-          </Button>
-          <Button 
-            variant="primary" 
+          </button>
+          <button
+            type="button"
+            className="btn btn-primary"
             onClick={handleUpdateSchedule}
-            className="px-4 save-btn"
             disabled={updateLoading}
           >
             {updateLoading ? (
               <>
-                <Spinner
-                  as="span"
-                  animation="border"
-                  size="sm"
-                  role="status"
-                  aria-hidden="true"
-                  className="me-2"
-                />
+                <LuLoader2 className="kcq-spinner" {...ICON} />
                 Updating...
               </>
             ) : (
-              <>
-                <i className="fas fa-save me-2"></i>
-                Save Changes
-              </>
+              'Save changes'
             )}
-          </Button>
+          </button>
         </Modal.Footer>
       </Modal>
     </>

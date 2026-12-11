@@ -1,32 +1,69 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import {
+  LuArrowRight,
+  LuCheck,
+  LuHash,
+  LuInfo,
+  LuPlus,
+  LuShip,
+  LuTicket,
+  LuTrash2,
+  LuAlertCircle,
+} from 'react-icons/lu';
 import '../../css/issueticket/issueticket.css';
 import SelectTrip from './selectrip';
 import axios from 'axios';
-import Navbar from '../navbar/navbar';
 import { toast } from 'react-toastify';
+import { API_BASE_URL, BASE_FARE } from '../../config';
+import StatusBadge from '../../components/ui/StatusBadge';
+import EmptyState from '../../components/ui/EmptyState';
+import { peso, formatDateTime, formatTime, formatDuration } from '../../utils/format';
+
+// Display-only metadata for the passenger type cards (values match the API age_group).
+const PASSENGER_TYPES = [
+  { value: 'adult', label: 'Adult', sub: 'Full fare', discount: 'No discount' },
+  { value: 'child', label: 'Child', sub: '4–10 yrs · 50% off', discount: '50% off' },
+  { value: 'senior', label: 'Senior', sub: '65+ · 20% off', discount: '20% off' },
+  { value: 'student', label: 'Student', sub: '20% off', discount: '20% off' },
+  { value: 'infant', label: 'Infant', sub: '1–3 yrs · free', discount: 'Free' },
+];
+
+const STEPS = ['Select trip', 'Ticket details', 'Review'];
+const ANYWHERE_SEAT = 'anywhere';
+
+const capitalize = (value) => (value ? value.charAt(0).toUpperCase() + value.slice(1) : '');
+
+function generateTicketNumber() {
+  const bytes = window.crypto.getRandomValues(new Uint8Array(10));
+  const suffix = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('').toUpperCase();
+  return `KCQ-${suffix}`;
+}
 
 function IssueTicket() {
   const [trips, setTrips] = useState([]);
+  // UI only: lets the trip picker tell "still loading" apart from "no trips".
+  const [tripsLoading, setTripsLoading] = useState(true);
   const [error, setError] = useState('');
   const [selectedTrip, setSelectedTrip] = useState(null);
   const [passengerName, setPassengerName] = useState('');
   const [passengerEmail, setPassengerEmail] = useState('');
   const [passengerPhone, setPassengerPhone] = useState('');
-  const [ticketNumber, setTicketNumber] = useState('');
-  const [seatNumber, setSeatNumber] = useState('');
+  const [ticketNumber, setTicketNumber] = useState(generateTicketNumber);
+  const [seatNumber, setSeatNumber] = useState(ANYWHERE_SEAT);
   const [passengerType, setPassengerType] = useState('adult');
+  const [selectedPassengerId, setSelectedPassengerId] = useState('');
   const [tickets, setTickets] = useState(() => {
     const savedTickets = localStorage.getItem('tickets');
     return savedTickets ? JSON.parse(savedTickets) : [];
   });
-  const [price, setPrice] = useState(400);
+  const [price, setPrice] = useState(BASE_FARE);
   const [passengers, setPassengers] = useState([]);
   const [username, setUsername] = useState('');
   const [availablePassengers, setAvailablePassengers] = useState([]);
   const [availableSeats, setAvailableSeats] = useState([]);
   const navigate = useNavigate();
-  const apiUrl = process.env.REACT_APP_API_BASE_URL || 'http://127.0.0.1:8000';
+  const apiUrl = API_BASE_URL;
 
   useEffect(() => {
     const fetchTrips = async () => {
@@ -50,6 +87,8 @@ function IssueTicket() {
       } catch (error) {
         console.error('Error fetching trips:', error);
         setError('Failed to fetch trips');
+      } finally {
+        setTripsLoading(false);
       }
     };
 
@@ -124,6 +163,7 @@ function IssueTicket() {
     } else {
       setAvailablePassengers([]);
       // Clear passenger selection if trip is deselected
+      setSelectedPassengerId('');
       setPassengerName('');
       setPassengerEmail('');
       setPassengerPhone('');
@@ -148,7 +188,7 @@ function IssueTicket() {
         setAvailableSeats(availableSeats);
         
         // Clear selected seat number
-        setSeatNumber('');
+        setSeatNumber(ANYWHERE_SEAT);
       })
       .catch(error => {
         console.error('Error fetching booked seats:', error);
@@ -216,17 +256,16 @@ function IssueTicket() {
   };
 
   const calculateAmount = (type) => {
-    const basePrice = 400;
     switch (type) {
       case 'student':
       case 'senior':
-        return basePrice * 0.8;
+        return BASE_FARE * 0.8;
       case 'child':
-        return basePrice * 0.5;
+        return BASE_FARE * 0.5;
       case 'infant':
         return 0;
       default:
-        return basePrice;
+        return BASE_FARE;
     }
   };
 
@@ -258,15 +297,17 @@ function IssueTicket() {
     localStorage.setItem('selectedTrip', JSON.stringify(trip));
 
     // Reset passenger selection when trip changes
+    setSelectedPassengerId('');
     setPassengerName('');
     setPassengerEmail('');
     setPassengerPhone('');
     localStorage.removeItem('selectedPassenger');
-    setSeatNumber(''); // Clear selected seat
+    setSeatNumber(ANYWHERE_SEAT);
   };
 
   const handlePassengerSelect = (e) => {
     const selectedPassengerId = e.target.value;
+    setSelectedPassengerId(selectedPassengerId);
     if (!selectedPassengerId) {
       setPassengerName('');
       setPassengerEmail('');
@@ -311,16 +352,6 @@ function IssueTicket() {
       return;
     }
 
-    if (!ticketNumber.trim()) {
-      toast.error('Ticket number is required.');
-      return;
-    }
-
-    if (!seatNumber.trim()) {
-      toast.error('Seat number is required.');
-      return;
-    }
-
     const storedTrip = JSON.parse(localStorage.getItem('selectedTrip'));
     if (!storedTrip || !storedTrip.id) {
       toast.error('Please select a trip before adding a ticket.');
@@ -333,22 +364,45 @@ function IssueTicket() {
       return;
     }
     
-    // Check if the trip still has available seats (using the actualAvailableSeats if available)
-    const availableSeats = storedTrip.actualAvailableSeats !== undefined ? 
-      storedTrip.actualAvailableSeats : storedTrip.available_seats;
-    
+    // Every ticket in review belongs to one trip and is checked out together.
+    const reviewTrip = tickets[0]?.trip;
+    if (reviewTrip && reviewTrip.id !== storedTrip.id) {
+      toast.error(`The tickets in review are for ${reviewTrip.origin} → ${reviewTrip.destination}. Check them out or remove them before adding a ticket for another trip.`);
+      return;
+    }
+    if (tickets.some(t => t.passenger?.id === storedPassenger.id)) {
+      toast.error(`${storedPassenger.name} already has a ticket in review for this trip.`);
+      return;
+    }
+    const autoAssignSeat = seatNumber === ANYWHERE_SEAT;
+    if (!autoAssignSeat && tickets.some(t => String(t.seat_number) === seatNumber)) {
+      toast.error(`Seat ${seatNumber} is already taken by a ticket in review.`);
+      return;
+    }
+    if (tickets.some(t => t.ticket_number === ticketNumber)) {
+      setTicketNumber(generateTicketNumber());
+      toast.info('A new ticket number is ready. Add the ticket again.');
+      return;
+    }
+
+    // Check if the trip still has available seats (using the actualAvailableSeats if available),
+    // counting the tickets already waiting in review.
+    const availableSeats = (storedTrip.actualAvailableSeats !== undefined ?
+      storedTrip.actualAvailableSeats : storedTrip.available_seats) - tickets.length;
+
     if (availableSeats <= 0) {
       toast.error('This trip has no available seats left. Please select another trip.');
       return;
     }
-    
+
     const newTicket = {
       passenger: {
         ...storedPassenger,
         type: passengerType,
       },
       ticket_number: ticketNumber,
-      seat_number: seatNumber,
+      seat_number: autoAssignSeat ? '' : seatNumber,
+      auto_assign_seat: autoAssignSeat,
       age_group: passengerType.toLowerCase(),
       price: price,
       trip: {
@@ -363,22 +417,27 @@ function IssueTicket() {
 
     // Verify the passenger ID is present in the ticket data
     console.log('Creating ticket with passenger ID:', storedPassenger.id);
-    setTickets([newTicket]);
-    toast.success('Ticket added successfully!');
+    setTickets(prev => [...prev, newTicket]);
+    toast.success(tickets.length === 0 ? 'Ticket added.' : `Ticket added. ${tickets.length + 1} tickets in review.`);
 
+    // Clear the form for the next passenger (the dropdown is controlled by selectedPassengerId).
+    setSelectedPassengerId('');
+    localStorage.removeItem('selectedPassenger');
     setPassengerName('');
     setPassengerEmail('');
     setPassengerPhone('');
-    setTicketNumber('');
-    setSeatNumber('');
+    setTicketNumber(generateTicketNumber());
+    setSeatNumber(ANYWHERE_SEAT);
     setPassengerType('adult');
-    setPrice(400);
+    setPrice(BASE_FARE);
   };
 
-  const handleBaggageTicketChange = () => {
-    const updatedTickets = [...tickets];
-    updatedTickets[0].baggage_ticket = !updatedTickets[0].baggage_ticket;
-    setTickets(updatedTickets);
+  const handleBaggageTicketChange = (index) => {
+    setTickets(prev => prev.map((t, i) => (i === index ? { ...t, baggage_ticket: !t.baggage_ticket } : t)));
+  };
+
+  const handleRemoveTicket = (index) => {
+    setTickets(prev => prev.filter((_, i) => i !== index));
   };
 
   const calculateTotalAmount = () => {
@@ -395,235 +454,360 @@ function IssueTicket() {
     navigate('/add-passenger');
   };
 
-  const formatDateTime = (dateStr) => {
-    if (!dateStr) return { date: 'N/A', time: 'N/A' };
-    const dateObj = new Date(dateStr);
-    return {
-      date: dateObj.toLocaleDateString('en-PH', { timeZone: 'Asia/Manila' }),
-      time: dateObj.toLocaleTimeString('en-PH', { 
-        hour: '2-digit', 
-        minute: '2-digit',
-        timeZone: 'Asia/Manila'
-      })
-    };
-  };
+  // ---- Display helpers (presentation only) ----
+  // Visual step derived from existing state: no trip → 1, trip but no ticket → 2, ticket added → 3.
+  const currentStep = tickets.length > 0 ? 3 : selectedTrip ? 2 : 1;
+  // Seats and passengers already used by tickets in review for this trip aren't offered again.
+  const reviewForTrip = selectedTrip ? tickets.filter(t => t.trip?.id === selectedTrip.id) : [];
+  const reviewSeats = new Set(reviewForTrip.map(t => String(t.seat_number)));
+  const reviewPassengerIds = new Set(reviewForTrip.map(t => t.passenger?.id));
+  const seatOptions = availableSeats.filter(seat => !reviewSeats.has(String(seat)));
+  const passengerOptions = availablePassengers.filter(p => !reviewPassengerIds.has(p.id));
+  const selectedType = PASSENGER_TYPES.find((t) => t.value === passengerType) || PASSENGER_TYPES[0];
+  const tripSeats = selectedTrip
+    ? (selectedTrip.actualAvailableSeats !== undefined ? selectedTrip.actualAvailableSeats : selectedTrip.available_seats)
+    : null;
 
   return (
-    <div>
-      <Navbar />
-      <div className="issue-ticket-container mt-5">
-        <div className="cards-row">
-          <div className="card-select-issue select-card">
-            <div className="card-select">
-              Select Trip
-            </div>
-            <SelectTrip trips={trips} onSelect={handleTripSelect} error={error} />
+    <div className="issue-layout">
+      <div className="issue-main">
+        <ol className="kcq-card issue-stepper" aria-label="Issue ticket steps">
+          {STEPS.map((label, i) => {
+            const n = i + 1;
+            const done = n < currentStep;
+            const current = n === currentStep;
+            return (
+              <li
+                key={label}
+                className={`issue-step${done ? ' is-done' : ''}${current ? ' is-current' : ''}`}
+                aria-current={current ? 'step' : undefined}
+              >
+                <span className="issue-step-dot" aria-hidden="true">
+                  {done ? <LuCheck size={16} strokeWidth={2.25} /> : n}
+                </span>
+                <span className="issue-step-text">
+                  <span className="issue-step-num">Step {n}</span>
+                  <span className="issue-step-label">
+                    {label}
+                    {done && <span className="kcq-sr-only"> (completed)</span>}
+                  </span>
+                </span>
+                {n < STEPS.length && <span className="issue-step-line" aria-hidden="true" />}
+              </li>
+            );
+          })}
+        </ol>
+
+        <section className="kcq-card kcq-card-pad issue-card" aria-labelledby="issue-trip-title">
+          <div className="issue-card-intro">
+            <h2 id="issue-trip-title" className="kcq-card-title">Select a trip</h2>
+            <p className="kcq-card-sub">Upcoming departures with open seats. Base fare {peso(BASE_FARE)} per passenger.</p>
+          </div>
+          <SelectTrip trips={trips} onSelect={handleTripSelect} error={error} tripsLoading={tripsLoading} />
+        </section>
+
+        <section className="kcq-card kcq-card-pad issue-card" aria-labelledby="issue-details-title">
+          <div className="issue-card-intro">
+            <h2 id="issue-details-title" className="kcq-card-title">Ticket details</h2>
+            <p className="kcq-card-sub">Choose the passenger, seat and passenger type, then add the ticket.</p>
           </div>
 
-          <div className="card-contact-issue contact-card">
-            <div className="card-contact">
-              <div className="d-flex justify-content-between align-items-center">
-                <h3>New Ticket</h3>
-                <button className="btn btn-primary add-btn" onClick={handleAddPassenger}>+ Add</button>
-              </div>
-              <form className="contact-form">
-                <label>
-                  Select Passenger:
-                  <select onChange={handlePassengerSelect} disabled={!selectedTrip}>
-                    <option value="">Select a passenger</option>
-                    {availablePassengers.length > 0 ? (
-                      availablePassengers.map(passenger => (
-                        <option key={passenger.id} value={passenger.id}>
-                          {passenger.name}
-                        </option>
-                      ))
-                    ) : (
-                      <option value="" disabled>
-                        {selectedTrip 
-                          ? "No available passengers for this trip" 
-                          : "Please select a trip first"}
-                      </option>
-                    )}
-                  </select>
-                </label>
-                {!selectedTrip && (
-                  <div className="alert alert-warning mt-2">
-                    Please select a trip before selecting a passenger.
-                  </div>
-                )}
-                <label>
-                  Passenger Name:
-                  <input
-                    type="text"
-                    placeholder="Name"
-                    value={passengerName}
-                    readOnly
-                  />
-                </label>
-                <label>
-                  Passenger Email:
-                  <input
-                    type="text"
-                    placeholder="Email"
-                    value={passengerEmail}
-                    readOnly
-                  />
-                </label>
-                <label>
-                  Passenger Phone:
-                  <input
-                    type="text"
-                    placeholder="Phone"
-                    value={passengerPhone}
-                    readOnly
-                  />
-                </label>
-                <label>
-                  Ticket Number:
-                  <input
-                    type="text"
-                    placeholder="Ticket Number"
-                    value={ticketNumber}
-                    onChange={(e) => setTicketNumber(e.target.value)}
-                  />
-                </label>
-                <label>
-                  Seat Number:
-                  <select 
-                    value={seatNumber}
-                    onChange={(e) => setSeatNumber(e.target.value)}
-                    disabled={!selectedTrip}
-                  >
-                    <option value="">Select a seat</option>
-                    {availableSeats.map(seat => (
-                      <option key={seat} value={seat}>
-                        Seat {seat}
-                      </option>
-                    ))}
-                  </select>
-                  {!selectedTrip && (
-                    <div className="small text-warning mt-1">
-                      Please select a trip to see available seats.
-                    </div>
-                  )}
-                  {selectedTrip && availableSeats.length === 0 && (
-                    <div className="small text-danger mt-1">
-                      No available seats for this trip.
-                    </div>
-                  )}
-                </label>
-                <label>
-                  Passenger Type:
-                  <select
-                    value={passengerType}
-                    onChange={handlePassengerTypeChange}
-                  >
-                    <option value="adult">adult</option>
-                    <option value="child">child - (4-10 yrs old)</option>
-                    <option value="senior">senior - (65 yrs old)</option>
-                    <option value="student">student</option>
-                    <option value="infant">infant - (1-3 yrs old)</option>
-                  </select>
-                </label>
-                <hr />
-                <div className="total-section">
-                  <p>Price</p>
-                  <p>PHP {price}</p>
-                </div>
-                <hr />
-                <button
-                  type="button"
-                  className="generate-btn mt-3"
-                  onClick={handleAddTicket}
-                >
-                  Add Ticket
+          {!selectedTrip && (
+            <div className="kcq-alert tone-up" role="note">
+              <LuInfo size={16} strokeWidth={1.75} aria-hidden="true" />
+              <span>Select a trip first. Passenger and seat unlock once a trip is chosen.</span>
+            </div>
+          )}
+
+          <form className="issue-form">
+            <div className="kcq-field">
+              <div className="issue-field-head">
+                <label htmlFor="issue-passenger" className="kcq-field-label">Passenger</label>
+                <button type="button" className="btn btn-link issue-add-passenger" onClick={handleAddPassenger}>
+                  <LuPlus size={14} strokeWidth={2} aria-hidden="true" />
+                  Add passenger
                 </button>
-                {error && <p className="text-danger">{error}</p>}
-              </form>
+              </div>
+              <select
+                id="issue-passenger"
+                className="form-select"
+                value={selectedPassengerId}
+                onChange={handlePassengerSelect}
+                disabled={!selectedTrip}
+              >
+                <option value="">Select a passenger</option>
+                {passengerOptions.length > 0 ? (
+                  passengerOptions.map(passenger => (
+                    <option key={passenger.id} value={passenger.id}>
+                      {passenger.name}
+                    </option>
+                  ))
+                ) : (
+                  <option value="" disabled>
+                    {selectedTrip
+                      ? "No available passengers for this trip"
+                      : "Please select a trip first"}
+                  </option>
+                )}
+              </select>
+            </div>
+
+            <div className="issue-grid-3">
+              <div className="kcq-field">
+                <label htmlFor="issue-pax-name" className="kcq-field-label issue-label-soft">Name</label>
+                <input id="issue-pax-name" type="text" className="kcq-input" placeholder="—" value={passengerName || ''} readOnly />
+              </div>
+              <div className="kcq-field">
+                <label htmlFor="issue-pax-email" className="kcq-field-label issue-label-soft">Email</label>
+                <input id="issue-pax-email" type="text" className="kcq-input" placeholder="—" value={passengerEmail || ''} readOnly />
+              </div>
+              <div className="kcq-field">
+                <label htmlFor="issue-pax-phone" className="kcq-field-label issue-label-soft">Phone</label>
+                <input id="issue-pax-phone" type="text" className="kcq-input" placeholder="—" value={passengerPhone || ''} readOnly />
+              </div>
+            </div>
+
+            <div className="issue-grid-2">
+              <div className="kcq-field">
+                <label htmlFor="issue-ticket-number" className="kcq-field-label">Ticket number</label>
+                <div className="kcq-input-group">
+                  <LuHash size={16} strokeWidth={1.75} aria-hidden="true" />
+                  <input
+                    id="issue-ticket-number"
+                    type="text"
+                    className="kcq-input"
+                    value={ticketNumber}
+                    readOnly
+                  />
+                </div>
+              </div>
+              <div className="kcq-field">
+                <label htmlFor="issue-seat" className="kcq-field-label">Seat</label>
+                <select
+                  id="issue-seat"
+                  className="form-select"
+                  value={seatNumber}
+                  onChange={(e) => setSeatNumber(e.target.value)}
+                  disabled={!selectedTrip}
+                >
+                  <option value={ANYWHERE_SEAT}>Anywhere (auto-assign)</option>
+                  {seatOptions.map(seat => (
+                    <option key={seat} value={seat}>
+                      Seat {seat}
+                    </option>
+                  ))}
+                </select>
+                {!selectedTrip && (
+                  <p className="kcq-help">Select a trip to see available seats.</p>
+                )}
+                {selectedTrip && seatOptions.length === 0 && (
+                  <p className="kcq-error">No available seats for this trip.</p>
+                )}
+              </div>
+            </div>
+
+            <fieldset className="issue-types">
+              <legend className="kcq-field-label">Passenger type</legend>
+              <div className="issue-type-grid">
+                {PASSENGER_TYPES.map((type) => {
+                  const selected = passengerType === type.value;
+                  const amount = calculateAmount(type.value);
+                  return (
+                    <label key={type.value} className={`issue-type${selected ? ' is-selected' : ''}`}>
+                      <input
+                        type="radio"
+                        name="issue-passenger-type"
+                        className="issue-type-radio"
+                        value={type.value}
+                        checked={selected}
+                        onChange={handlePassengerTypeChange}
+                      />
+                      <span className="issue-type-label">{type.label}</span>
+                      <span className="issue-type-sub">{type.sub}</span>
+                      <span className="issue-type-price">{amount ? peso(amount) : 'Free'}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
+
+            <div className="issue-form-foot">
+              <div className="issue-live-price">
+                <span className="issue-live-caption">Price · {selectedType.label} · {selectedType.discount}</span>
+                <span className="issue-live-value" aria-live="polite">{peso(price)}</span>
+              </div>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={handleAddTicket}
+              >
+                <LuPlus size={16} strokeWidth={1.75} aria-hidden="true" />
+                Add ticket
+              </button>
+            </div>
+            {tickets.length > 0 && (
+              <p className="kcq-help issue-replace-hint">Add more passengers on this trip, then check them out together.</p>
+            )}
+            {error && (
+              <div className="kcq-alert tone-bad" role="alert">
+                <LuAlertCircle size={16} strokeWidth={1.75} aria-hidden="true" />
+                <span>{error}</span>
+              </div>
+            )}
+          </form>
+        </section>
+
+        <section className="kcq-card issue-review" aria-labelledby="issue-review-title">
+          <div className="kcq-card-head">
+            <div className="kcq-card-head-text">
+              <h2 id="issue-review-title" className="kcq-card-title">Review tickets</h2>
+              <p className="kcq-card-sub">Check the details before checkout. Baggage weight is entered at checkout.</p>
             </div>
           </div>
-        </div>
-        {tickets.length > 0 && (
-          <div className="tickets-table-container">
-            <h3>Passenger Details</h3>
-            <div className="table-responsive">
-              <table className="tickets-table">
+          {tickets.length > 0 ? (
+            <div className="kcq-table-wrap">
+              <table className="kcq-table issue-review-table">
                 <thead>
                   <tr>
-                    <th>Name</th>
-                    <th>Email</th>
-                    <th>Phone</th>
-                    <th>Total Bookings</th>
-                    <th>Boarding Status</th>
-                    <th>Created By</th>
-                    <th>Ticket Number</th>
-                    <th>Seat</th>
-                    <th>Age Group</th>
-                    <th>Price</th>
-                    <th>Route</th>
-                    <th>Baggage</th>
-                    <th>Action</th>
+                    <th scope="col">Passenger</th>
+                    <th scope="col">Ticket</th>
+                    <th scope="col">Seat</th>
+                    <th scope="col">Type</th>
+                    <th scope="col">Boarding</th>
+                    <th scope="col">Baggage</th>
+                    <th scope="col" className="kcq-num">Price</th>
+                    <th scope="col"><span className="kcq-sr-only">Actions</span></th>
                   </tr>
                 </thead>
                 <tbody>
-                  {tickets.map((ticket, index) => (
-                    <tr key={index}>
-                      <td>{ticket.passenger.name}</td>
-                      <td>{ticket.passenger.email || 'N/A'}</td>
-                      <td>{ticket.passenger.phone || 'N/A'}</td>
-                      <td className="text-center">{ticket.passenger.total_bookings}</td>
-                      <td>
-                        <span className={`badge-boarding-status badge-${ticket.boarding_status?.toLowerCase() || 'not-boarded'}`}>
-                          {ticket.boarding_status?.replace(/_/g, ' ') || 'NOT BOARDED'}
-                        </span>
-                      </td>
-                      <td>{ticket.passenger.created_by || 'N/A'}</td>
-                      <td>{ticket.ticket_number}</td>
-                      <td>{ticket.seat_number}</td>
-                      <td className="text-capitalize">{ticket.age_group}</td>
-                      <td>PHP {ticket.price}</td>
-                      <td>
-                        {ticket.trip ? `${ticket.trip.origin} to ${ticket.trip.destination}` : 'N/A'}
-                      </td>
-                      <td>
-                        <div className="form-check form-switch">
-                          <input
-                            className="form-check-input"
-                            type="checkbox"
-                            checked={ticket.baggage_ticket || false}
-                            onChange={() => handleBaggageTicketChange()}
-                            id={`baggageSwitch-${index}`}
-                          />
-                        </div>
-                      </td>
-                      <td className="action-column">
-                        <button
-                          className="btn btn-link btn-sm p-0"
-                          onClick={() => {
-                            setTickets([]);
-                            localStorage.removeItem('tickets');
-                          }}
-                        >
-                          <i className="fa fa-trash"></i>
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
+                  {tickets.map((ticket, index) => {
+                    const contact = [ticket.passenger.email, ticket.passenger.phone].filter(Boolean).join(' · ');
+                    return (
+                      <tr key={ticket.ticket_number}>
+                        <td>
+                          <div className="issue-cell-stack">
+                            <span className="kcq-strong">{ticket.passenger.name}</span>
+                            <span className="issue-cell-sub">{contact || 'No email or phone'}</span>
+                            <span className="issue-cell-sub">
+                              Bookings: {ticket.passenger.total_bookings} · Created by {ticket.passenger.created_by || 'N/A'}
+                            </span>
+                          </div>
+                        </td>
+                        <td>
+                          <div className="issue-cell-stack">
+                            <span className="kcq-strong kcq-tnum">{ticket.ticket_number}</span>
+                            <span className="issue-cell-sub">
+                              {ticket.trip ? `${ticket.trip.origin} → ${ticket.trip.destination}` : 'N/A'}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="kcq-tnum">{ticket.auto_assign_seat ? 'Anywhere' : ticket.seat_number}</td>
+                        <td>
+                          <span className="kcq-badge kcq-badge-outline">{capitalize(ticket.age_group)}</span>
+                        </td>
+                        <td>
+                          <StatusBadge status={ticket.boarding_status || 'NOT_BOARDED'} />
+                        </td>
+                        <td>
+                          <span className="issue-bag">
+                            <label className="kcq-switch">
+                              <input
+                                type="checkbox"
+                                role="switch"
+                                checked={ticket.baggage_ticket || false}
+                                onChange={() => handleBaggageTicketChange(index)}
+                                id={`baggageSwitch-${index}`}
+                                aria-label={`Baggage ticket for ${ticket.passenger.name}`}
+                              />
+                              <span aria-hidden="true" />
+                            </label>
+                            <span className="issue-bag-text">{ticket.baggage_ticket ? 'Yes' : 'No'}</span>
+                          </span>
+                        </td>
+                        <td className="kcq-num kcq-cell-strong">{peso(ticket.price)}</td>
+                        <td className="issue-action-cell">
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-icon btn-sm issue-remove"
+                            aria-label={`Remove ticket ${ticket.ticket_number}`}
+                            title="Remove ticket"
+                            onClick={() => handleRemoveTicket(index)}
+                          >
+                            <LuTrash2 size={16} strokeWidth={1.75} aria-hidden="true" />
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
-            <div className="checkout-btn-container">
-              <button
-                type="button"
-                className="checkout-btn mt-3"
-                onClick={handleProceedToCheckout}
-              >
-                Proceed to Checkout
-              </button>
-            </div>
-          </div>
-        )}
+          ) : (
+            <EmptyState
+              icon={LuTicket}
+              title="No ticket added yet"
+              text="Pick a trip and a passenger above, then add the ticket to review it here."
+            />
+          )}
+        </section>
       </div>
+
+      <aside className="issue-aside" aria-label="Order summary">
+        <section className="kcq-card" aria-labelledby="issue-summary-title">
+          <div className="kcq-card-head">
+            <h2 id="issue-summary-title" className="kcq-card-title">Selected trip</h2>
+          </div>
+          {selectedTrip ? (
+            <div className="issue-summary">
+              <div className="issue-summary-route">
+                <span className="issue-summary-title">
+                  {selectedTrip.origin} → {selectedTrip.destination}
+                </span>
+                <span className="issue-summary-when">{formatDateTime(selectedTrip.departure_time)}</span>
+              </div>
+              <dl className="issue-summary-dl">
+                <dt>Arrival</dt>
+                <dd>{formatTime(selectedTrip.arrival_time)}</dd>
+                <dt>Duration</dt>
+                <dd>{formatDuration(selectedTrip.departure_time, selectedTrip.arrival_time)}</dd>
+                <dt>Trip ID</dt>
+                <dd>#{selectedTrip.id}</dd>
+                <dt>Boat</dt>
+                <dd>{selectedTrip.ferry_boat?.slug || '—'}</dd>
+                <dt>Seats</dt>
+                <dd>{tripSeats} available</dd>
+              </dl>
+            </div>
+          ) : (
+            <EmptyState
+              icon={LuShip}
+              title="No trip selected"
+              text="Pick a departure to start issuing tickets."
+              className="issue-summary-empty"
+            />
+          )}
+          <div className="issue-summary-foot">
+            <div className="issue-summary-row">
+              <span>Tickets</span>
+              <span className="kcq-strong">{tickets.length}</span>
+            </div>
+            <div className="issue-summary-row">
+              <span>Subtotal</span>
+              <span className="issue-summary-total">{peso(calculateTotalAmount())}</span>
+            </div>
+            <button
+              type="button"
+              className="btn btn-primary issue-cta"
+              onClick={handleProceedToCheckout}
+              disabled={tickets.length === 0}
+            >
+              Proceed to checkout
+              <LuArrowRight size={16} strokeWidth={1.75} aria-hidden="true" />
+            </button>
+            {tickets.length === 0 && <p className="kcq-help issue-cta-hint">Add a ticket to continue.</p>}
+          </div>
+        </section>
+      </aside>
     </div>
   );
 }

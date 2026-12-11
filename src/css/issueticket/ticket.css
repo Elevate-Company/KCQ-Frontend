@@ -1,524 +1,257 @@
-.ticket::after {
-    content: "";
-    display: block;
-    height: 10px;
-    background: repeating-linear-gradient(
-      45deg,
-      transparent,
-      transparent 5px,
-      #ccc 5px,
-      #ccc 10px
-    );
-    margin: 10px -15px -15px -15px;
-  }
-  
-.ticket-container {
+/* ==========================================================================
+   Printed ticket (core/issueticket/ticket.js)
+   On screen: a print preview card + a "Print job" aside.
+   On paper: a THERMAL receipt printer. The ticket must stay black on white
+   only (no fills, shadows or colour) and at most 400px wide, with tiny type.
+   Thermal output uses the keywords black/white on purpose (pure ink), not
+   the theme's near-black --ink.
+   ========================================================================== */
+
+/* ---------- Screen layout ---------- */
+.print-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 20px;
+  align-items: start;
+}
+
+.print-stage {
+  display: flex;
+  justify-content: center;
+  padding: 32px 20px 40px;
+  background: var(--neutral-subtle);
+}
+.print-sheet {
   display: flex;
   flex-direction: column;
+  align-items: center;
+  gap: 24px;
+  width: 100%;
+}
+
+/* ---------- The ticket (80 mm ≈ 302px; never wider than 400px) ---------- */
+.print-ticket {
+  width: 302px;
   max-width: 400px;
-  margin: 0 auto;
-  font-family: 'Roboto', 'Arial', sans-serif;
-}
-
-/* Main Ticket Styling */
-.ticket-main {
-  width: 100%;
-  overflow: hidden;
-  background-color: #fff;
-  position: relative;
-  border: 1px solid #0a215a;
-  border-radius: 8px;
-}
-
-/* Passenger Section */
-.passenger-section {
-  padding: 0;
-  border-bottom: 0;
-}
-
-.passenger-header {
-  text-align: center;
-  padding: 8px;
-  background-color: #fff;
-  color: #0a215a;
-  font-size: 0.9rem;
-  font-weight: 600;
-  border-bottom: 1px solid #0a215a;
-}
-
-.passenger-name {
-  text-align: center;
-  font-weight: bold;
-  font-size: 1.2rem;
-  color: #0a215a;
-  padding: 8px 10px;
-  border-bottom: 1px solid #0a215a;
-}
-
-.passenger-details {
-  padding: 0 10px;
-}
-
-.detail-row {
+  box-sizing: border-box;
   display: flex;
-  border-bottom: 1px dotted #ccc;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px 16px 20px;
+  background: white;
+  color: black;
+  font-family: var(--font);
+  font-variant-numeric: tabular-nums;
+  box-shadow: var(--shadow-lift);
+}
+
+.print-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid black;
+}
+.print-brand { font-size: 16px; font-weight: 700; letter-spacing: .08em; line-height: 20px; }
+.print-kicker { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
+
+.print-passenger { display: flex; flex-direction: column; gap: 2px; }
+.print-label { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; line-height: 14px; }
+.print-name { font-size: 18px; font-weight: 600; line-height: 24px; overflow-wrap: anywhere; }
+
+.print-grid { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid black; }
+.print-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
   padding: 6px 0;
+  border-bottom: 1px solid black;
 }
+.print-cell:nth-child(odd) { padding-right: 8px; border-right: 1px solid black; }
+.print-cell:nth-child(even) { padding-left: 8px; }
+.print-cell.is-full { grid-column: 1 / -1; padding-right: 0; border-right: 0; }
+.print-value { font-size: 14px; font-weight: 500; line-height: 18px; overflow-wrap: anywhere; }
+.print-value.is-lg { font-size: 15px; font-weight: 600; }
+.print-value.is-sm { font-size: 13px; line-height: 17px; }
+.print-cap { text-transform: capitalize; }
 
-.detail-row:last-child {
-  border-bottom: none;
-}
-
-.detail-cell {
-  flex: 1;
-}
-
-.detail-cell.full-width {
-  width: 100%;
-}
-
-.detail-label {
-  font-size: 0.75rem;
-  color: #666;
-  margin-bottom: 2px;
-}
-
-.detail-value {
-  font-size: 0.9rem;
-  font-weight: 600;
-  color: #0a215a;
-}
-
-/* Separation line for cutting */
-.ticket-separation {
-  height: 10px;
-  margin: 10px 0;
-  position: relative;
-  background-image: repeating-linear-gradient(
-    to right,
-    #0a215a 0px,
-    #0a215a 5px,
-    transparent 5px,
-    transparent 10px
-  );
-  background-size: 10px 1px;
-  background-repeat: repeat-x;
-  background-position: center;
-}
-
-.ticket-separation::before {
-  content: "✂";
-  position: absolute;
-  left: 10px;
-  top: -7px;
-  color: #0a215a;
-  font-size: 16px;
-}
-
-.ticket-separation::after {
-  content: "✂";
-  position: absolute;
-  right: 10px;
-  top: -7px;
-  color: #0a215a;
-  font-size: 16px;
-}
-
-/* Staff Section */
-.staff-section {
-  background-color: #fff;
-  padding: 0;
-}
-
-.staff-header {
+.print-tear {
   display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px -16px;
+  padding: 0 6px;
+}
+.print-tear svg { flex: none; }
+.print-tear-line { flex: 1; border-top: 2px dashed black; }
+.print-tear-text { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; }
+
+.print-stub { display: flex; flex-direction: column; gap: 8px; }
+.print-stub-head {
+  display: flex;
+  align-items: baseline;
   justify-content: space-between;
-  align-items: center;
-  background-color: #0a215a;
-  color: white;
-  padding: 7px 10px;
-}
-
-.company-logo {
-  font-weight: bold;
-  font-size: 0.85rem;
-}
-
-.ticket-id {
-  background-color: white;
-  color: #0a215a;
-  padding: 2px 6px;
-  border-radius: 4px;
-  font-size: 0.75rem;
-  font-weight: bold;
-}
-
-.staff-content {
-  display: flex;
-  padding: 8px 10px;
-}
-
-.staff-info {
-  flex: 1;
-}
-
-.staff-row {
-  display: flex;
-  margin-bottom: 3px;
-  font-size: 0.75rem;
-}
-
-.staff-label {
-  color: #666;
-  font-weight: 600;
-  min-width: 65px;
-}
-
-.staff-value {
-  color: #000;
-  font-weight: 500;
-}
-
-.staff-qr {
-  margin-left: 8px;
-  display: flex;
-  align-items: center;
-}
-
-.staff-qr svg {
-  height: 50px;
-  width: 50px;
-}
-
-/* Print Button */
-.print-btn {
-  background: #0a215a;
-  border: none;
-  padding: 10px 20px;
-  border-radius: 5px;
-  font-weight: 600;
-  display: inline-flex;
-  align-items: center;
   gap: 8px;
-  margin-top: 15px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid black;
+}
+.print-stub-brand { font-size: 13px; font-weight: 600; letter-spacing: .06em; }
+.print-stub-no { font-size: 15px; font-weight: 600; }
+.print-stub-body { display: flex; align-items: flex-start; gap: 12px; }
+.print-stub-dl {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 8px;
+  row-gap: 2px;
+  font-size: 12px;
+  line-height: 16px;
+}
+.print-stub-dl dt { font-weight: 400; }
+.print-stub-dl dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.print-qr { flex: none; line-height: 0; }
+.print-qr svg { width: 88px; height: 88px; display: block; }
+
+/* ---------- Print job aside (screen only) ---------- */
+.print-aside { position: sticky; top: calc(var(--topbar-h) + 24px); }
+.print-job-count { font-size: var(--fs-sm); color: var(--ink-muted); }
+.print-job-list { list-style: none; margin: 0; padding: 8px; display: flex; flex-direction: column; gap: 2px; }
+.print-job-item { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: var(--r-control); }
+.print-job-text { flex: 1; display: flex; flex-direction: column; line-height: 18px; min-width: 0; }
+.print-job-meta { font-size: var(--fs-xs); color: var(--ink-muted); overflow-wrap: anywhere; }
+.print-job-price { font-weight: 500; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.print-job-payment {
+  margin: 0;
+  padding: 14px 20px;
+  border-top: 1px solid var(--border);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  row-gap: 8px;
+  column-gap: 12px;
+  font-size: var(--fs-sm);
+}
+.print-job-payment dt { font-weight: 400; color: var(--ink-muted); }
+.print-job-payment dd { margin: 0; text-align: right; color: var(--ink); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.print-job-chip-logo { width: 14px; height: 14px; object-fit: contain; display: block; }
+
+.print-job-foot { padding: 16px 20px 20px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 10px; }
+.print-job-printer { display: inline-flex; align-items: center; gap: 8px; font-size: var(--fs-sm); color: var(--ink-muted); }
+.print-job-foot .print-job-button { width: 100%; }
+
+@media (max-width: 1199px) {
+  .print-layout { grid-template-columns: minmax(0, 1fr); }
+  .print-aside { position: static; }
 }
 
-/* Thermal Printer Specific Styles */
+/* ==========================================================================
+   Thermal printer output
+   ========================================================================== */
 @media print {
   /* Reset basics for printing */
   @page {
     size: auto;
     margin: 0;
   }
-  
-  /* Hide unnecessary elements when printing */
-  body * {
-    visibility: hidden;
-  }
-  
-  /* The ticket and its contents should be visible */
-  .printable-ticket, .printable-ticket * {
-    visibility: visible;
-  }
-  
-  /* Position the ticket at the top of the page */
-  .printable-ticket {
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 100%;
-    max-width: 100%;
-    margin: 0;
-    padding: 0;
-  }
-  
-  /* Ensure the ticket container has appropriate dimensions */
-  .ticket-container {
-    max-width: 100%;
-    width: 100%;
-    margin: 0;
-    padding: 0;
-  }
-  
-  /* Main ticket container - remove border for printing */
-  .ticket-main {
-    border: none;
-    border-radius: 0;
-    width: 100%;
-    max-width: 100%;
-    box-sizing: border-box;
-    padding: 0 8px; /* Add side margins */
-  }
-  
-  /* Passenger section printing */
-  .passenger-section {
-    padding: 0;
-    width: 100%;
-    box-sizing: border-box;
-  }
-  
-  .passenger-header {
-    padding: 5px 3px;
-    font-size: 9pt;
-    font-weight: 900; /* Extra bold */
-    border-bottom: 1px solid #000;
-    width: 100%;
-    text-align: center;
-    box-sizing: border-box;
-    color: #000;
-  }
-  
-  .passenger-name {
-    font-size: 11pt;
-    font-weight: 900; /* Extra bold */
-    padding: 5px 3px;
-    border-bottom: 1px solid #000;
-    width: 100%;
-    text-align: center;
-    box-sizing: border-box;
-    color: #000;
-  }
-  
-  .passenger-details {
-    width: 100%;
-    box-sizing: border-box;
-    padding: 2px 0;
-  }
-  
-  .detail-row {
-    padding: 4px 0;
-    width: 100%;
-    display: flex;
-    box-sizing: border-box;
-    border-bottom: 1px dotted #000; /* darker dotted line */
-  }
-  
-  .detail-row:last-child {
-    border-bottom: none;
-  }
-  
-  .detail-cell {
-    flex: 1;
-    box-sizing: border-box;
-  }
-  
-  .detail-label {
-    font-size: 8pt; /* Larger */
-    font-weight: 700; /* Bold */
-    margin-bottom: 1px;
-    color: #000; /* Black for better contrast */
-  }
-  
-  .detail-value {
-    font-size: 9pt; /* Larger */
-    font-weight: 900; /* Extra bold */
-    color: #000;
-  }
-  
-  /* Staff section printing */
-  .staff-section {
-    padding: 0;
-    width: 100%;
-    box-sizing: border-box;
-    border-top: 2px dashed #000;
-  }
-  
-  .staff-header {
-    padding: 3px 5px;
-    background-color: #fff !important; /* White background instead of dark */
-    border-bottom: 1px solid #000; /* Add border instead */
-    width: 100%;
-    box-sizing: border-box;
-  }
-  
-  .company-logo {
-    font-size: 9pt; /* Larger */
-    font-weight: 900; /* Extra bold */
-    color: #000 !important; /* Black text instead of white */
-  }
-  
-  .company-logo i {
-    font-weight: 900; /* Bold icon */
-    color: #000 !important; /* Ensure black color for icon */
-  }
-  
-  .ticket-id {
-    font-size: 8pt; /* Larger */
-    font-weight: 900; /* Extra bold */
-    padding: 1px 4px;
-    background-color: #fff !important;
-    color: #000 !important;
-    border: 1px solid #000;
-  }
-  
-  .staff-content {
-    padding: 5px;
-    width: 100%;
-    display: flex;
-    box-sizing: border-box;
-  }
-  
-  .staff-info {
-    flex: 1;
-    padding-right: 5px;
-  }
-  
-  .staff-row {
-    margin-bottom: 3px; /* More spacing */
-    font-size: 8pt; /* Larger */
-    width: 100%;
-    display: flex;
-    box-sizing: border-box;
-  }
-  
-  .staff-label {
-    min-width: 62px; /* Slightly wider */
-    font-weight: 700; /* Bold */
-    color: #000;
-  }
-  
-  .staff-value {
-    font-weight: 900; /* Extra bold */
-    color: #000;
-  }
-  
-  .staff-qr {
-    margin-left: 5px;
-  }
-  
-  .staff-qr svg {
-    height: 50px; /* Slightly larger */
-    width: 50px;
-  }
-  
-  /* Enhanced perforation for physical tearing */
-  .ticket-separation {
-    height: 10px;
-    margin: 5px 0;
-    background-image: repeating-linear-gradient(
-      to right,
-      #000 0px,
-      #000 2px,
-      transparent 2px,
-      transparent 10px
-    );
-    background-size: 10px 1px;
-    background-repeat: repeat-x;
-    background-position: center;
-    page-break-after: avoid;
-  }
-  
-  .ticket-separation::before,
-  .ticket-separation::after {
-    display: block;
-    font-size: 14px;
-    color: #000;
-  }
-  
-  /* Hide the print button when printing */
-  .print-button {
-    display: none !important;
-  }
-  
-  /* Fix for container width in Bootstrap */
-  .container {
-    max-width: 100% !important;
-    width: 100% !important;
-    padding: 0 !important;
-    margin: 0 !important;
-  }
-  
-  /* Additional fixes for full width */
+
   html, body {
     width: 100%;
     margin: 0;
     padding: 0;
+    background: white;
   }
 
-  /* Force all text to be black for better visibility */
-  * {
-    color: #000 !important;
+  /* Hide everything, then show only the ticket sheet */
+  /* Scoped with :has() so printing any OTHER screen isn't blanked by this rule
+     (all CSS is bundled globally). */
+  body:has(.print-sheet) * {
+    visibility: hidden;
   }
-}
-
-/* Add compact layout styling */
-.compact-ticket-content {
-  display: flex;
-  justify-content: space-between;
-  padding: 5px 0;
-}
-
-.compact-details {
-  flex: 1;
-}
-
-.compact-row {
-  display: flex;
-  margin-bottom: 3px;
-  font-size: 0.8rem;
-  line-height: 1.1;
-}
-
-.compact-label {
-  color: #555;
-  font-weight: 600;
-  min-width: 65px;
-  font-size: 0.75rem;
-}
-
-.compact-value {
-  color: #000;
-  font-weight: 600;
-  flex: 1;
-  font-size: 0.8rem;
-}
-
-.compact-qr {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  margin-left: 8px;
-}
-
-.compact-qr svg {
-  height: 60px;
-  width: 60px;
-  display: block;
-  background: white;
-  padding: 2px;
-  border-radius: 3px;
-  box-shadow: 0 1px 3px rgba(0,0,0,0.1);
-}
-
-/* Update print styles for compact layout */
-@media print {
-  .compact-row {
-    margin-bottom: 1px !important;
-    font-size: 7pt !important;
+  body:has(.print-sheet) .print-sheet,
+  body:has(.print-sheet) .print-sheet * {
+    visibility: visible;
   }
-  
-  .compact-label {
-    font-size: 7pt !important;
-    min-width: 55px !important;
+
+  /* Drop the on-screen chrome so it takes no paper */
+  .print-aside, .print-preview-head {
+    display: none !important;
+  }
+  .print-layout, .kcq-card.print-preview, .print-stage {
+    display: block;
+    position: static;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    background: none;
+    overflow: visible;
+  }
+
+  /* Position the tickets at the top-left of the paper */
+  .print-sheet {
+    position: absolute;
+    left: 0;
+    top: 0;
+    display: block;
+    width: 100%;
+    max-width: 400px;
+    margin: 0;
+    padding: 0;
+  }
+
+  /* Black on white only: no fills, shadows or colour */
+  .print-sheet * {
     color: black !important;
-    font-weight: 700 !important;
-  }
-  
-  .compact-value {
-    font-size: 7pt !important;
-    color: black !important;
-    font-weight: 700 !important;
-  }
-  
-  .compact-qr svg {
-    height: 45px !important;
-    width: 45px !important;
-    padding: 2px !important;
+    background: transparent !important;
     box-shadow: none !important;
-    border: 1px solid #ccc !important;
+    text-shadow: none !important;
   }
-  
-  .compact-ticket-content {
-    padding: 2px 0 !important;
+
+  .print-ticket {
+    width: 100%;
+    max-width: 400px;
+    margin: 0;
+    padding: 2mm 8px 3mm; /* side margins */
+    gap: 4px;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    break-inside: avoid;
+    page-break-inside: avoid;
   }
+  .print-ticket + .print-ticket { margin-top: 6mm; }
+
+  /* Tiny, heavy type for thermal legibility */
+  .print-head { padding-bottom: 4px; gap: 1px; }
+  .print-brand { font-size: 10pt; font-weight: 800; line-height: 1.2; }
+  .print-kicker { font-size: 7pt; font-weight: 700; }
+  .print-label { font-size: 7pt; font-weight: 700; line-height: 1.2; }
+  .print-name { font-size: 11pt; font-weight: 800; line-height: 1.25; }
+  .print-cell { padding: 3px 0; }
+  .print-cell:nth-child(odd) { padding-right: 5px; }
+  .print-cell:nth-child(even) { padding-left: 5px; }
+  .print-cell.is-full { padding-right: 0; }
+  .print-value { font-size: 9pt; font-weight: 800; line-height: 1.25; }
+  .print-value.is-lg { font-size: 10pt; }
+  .print-value.is-sm { font-size: 8pt; }
+
+  .print-tear { margin: 2mm 0; padding: 0; page-break-after: avoid; }
+  .print-tear svg { width: 12px; height: 12px; }
+  .print-tear-text { font-size: 6pt; font-weight: 700; }
+
+  .print-stub { gap: 4px; }
+  .print-stub-head { padding-bottom: 3px; }
+  .print-stub-brand { font-size: 8pt; font-weight: 800; }
+  .print-stub-no { font-size: 9pt; font-weight: 800; }
+  .print-stub-body { gap: 6px; }
+  .print-stub-dl { font-size: 7.5pt; line-height: 1.3; row-gap: 1px; }
+  .print-stub-dl dt { font-weight: 700; }
+  .print-stub-dl dd { font-weight: 800; }
+  .print-qr svg { width: 80px; height: 80px; }
 }

@@ -1,23 +1,25 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Container, Card, Form, Button, Alert, Spinner, Row, Col, Badge, Table } from 'react-bootstrap';
+import { API_BASE_URL } from '../../config';
 import axios from 'axios';
 import { toast } from 'react-toastify';
+import {
+  LuScanLine,
+  LuCheckCircle2,
+  LuXCircle,
+  LuLoader2,
+  LuEye,
+  LuKeyboard,
+  LuAlertCircle,
+} from 'react-icons/lu';
 import { createScannerDetector } from '../../utils/scannerDetector';
+import StatusBadge from '../../components/ui/StatusBadge';
+import EmptyState from '../../components/ui/EmptyState';
+import { Skeleton } from '../../components/ui/Skeleton';
+import { formatDateTime, formatTime } from '../../utils/format';
 import '../../css/scanner/scanner.css';
-import '../../css/scanner/scanner-fixes.css'; // Import the fixes CSS
-import Navbar from '../navbar/navbar';
 import { useNavigate } from 'react-router-dom';
 
-// Define consistent colors to match the sidebar
-const THEME = {
-  primary: '#091057',
-  secondary: '#071440',
-  accent: '#e8f0fe',
-  success: '#34a853',
-  danger: '#ea4335',
-  warning: '#fbbc04',
-  light: '#f8f9fa'
-};
+const ICON = { strokeWidth: 1.75, 'aria-hidden': true };
 
 function Scanner() {
   const [ticketNumber, setTicketNumber] = useState('');
@@ -27,11 +29,11 @@ function Scanner() {
   const [lastScanned, setLastScanned] = useState(null);
   const [recentScans, setRecentScans] = useState([]);
   const [isScanning, setIsScanning] = useState(false);
-  
+
   const navigate = useNavigate();
   const inputRef = useRef(null);
   const scannerRef = useRef(null);
-  const apiUrl = process.env.REACT_APP_API_BASE_URL || 'http://127.0.0.1:8000';
+  const apiUrl = API_BASE_URL;
 
   // Initialize scanner detector
   useEffect(() => {
@@ -57,10 +59,10 @@ function Scanner() {
         setIsScanning(false);
       }
     );
-    
+
     // Start the scanner detector
     scannerRef.current.init();
-    
+
     // Clean up on unmount
     return () => {
       if (scannerRef.current) {
@@ -76,15 +78,15 @@ function Scanner() {
         inputRef.current.focus();
       }
     };
-    
+
     focusInput();
     document.addEventListener('click', focusInput);
-    
+
     return () => {
       document.removeEventListener('click', focusInput);
     };
   }, []);
-  
+
   // Handle manual input changes
   const handleInputChange = (e) => {
     setTicketNumber(e.target.value);
@@ -93,21 +95,21 @@ function Scanner() {
   // Handle form submission for manual input
   const handleSubmit = (e) => {
     e.preventDefault();
-    
+
     if (!ticketNumber.trim()) {
       setError('Please enter a ticket number');
       return;
     }
-    
+
     validateTicket(ticketNumber);
   };
-  
+
   // Make the API call to validate the ticket
   const validateTicket = async (code) => {
     setIsLoading(true);
     setError(null);
     setValidationResult(null);
-    
+
     try {
       const token = localStorage.getItem('accessToken');
       const response = await axios.post(
@@ -120,16 +122,16 @@ function Scanner() {
           },
         }
       );
-      
+
       // Log the structure to debug
       console.log('Ticket validation response:', response.data);
-      
+
       // Update last scanned ticket and add to recent scans
       setLastScanned({
         timestamp: new Date(),
         ...response.data
       });
-      
+
       // Keep only the last 5 scans
       if (response.data.ticket) {
         setRecentScans(prev => {
@@ -137,20 +139,20 @@ function Scanner() {
             timestamp: new Date(),
             ...response.data
           }, ...prev];
-          
+
           return newScans.slice(0, 5);
         });
       }
-      
+
       setValidationResult(response.data);
-      
+
       // Show toast notification
       if (response.data.valid) {
         toast.success('Ticket validated successfully');
       } else {
         toast.error(response.data.message);
       }
-      
+
     } catch (err) {
       console.error('Error validating ticket:', err);
       setError(err.response?.data?.message || 'Failed to validate ticket');
@@ -161,271 +163,291 @@ function Scanner() {
     }
   };
 
-  const formatDate = (dateString) => {
-    if (!dateString) return 'N/A';
-    const date = new Date(dateString);
-    return date.toLocaleString();
-  };
-
-  const formatTimestamp = (date) => {
-    if (!date) return 'N/A';
-    return date.toLocaleString();
-  };
-
-  const formatBoardingStatus = (status) => {
-    if (!status) return 'N/A';
-    return status.replace(/_/g, ' ');
-  };
-
-  // Render boarding status badge with proper styling
-  const renderBoardingStatus = (ticket) => {
-    // Use ticket's boarding_status
-    const status = ticket?.boarding_status || 'N/A';
-    
-    if (!status || status === 'N/A') {
-      return <span className="status-badge badge-na">N/A</span>;
-    }
-    
-    let badgeClass = "badge-na";
-    switch(status) {
-      case 'CHECKED_IN':
-        badgeClass = "badge-valid";
-        break;
-      case 'BOARDED':
-        badgeClass = "badge-boarded";
-        break;
-      case 'NOT_CHECKED_IN':
-      case 'NOT_BOARDED':
-        badgeClass = "badge-na";
-        break;
-      case 'CANCELLED':
-      case 'MISSED':
-        badgeClass = "badge-invalid";
-        break;
-      default:
-        badgeClass = "badge-na";
-    }
-    
-    return <span className={`status-badge ${badgeClass}`}>
-      {status.replace(/_/g, ' ')}
-    </span>;
-  };
-
-  // Render validation result badge
-  const renderValidationBadge = (isValid) => {
-    return (
-      <span className={`status-badge ${isValid ? 'badge-valid' : 'badge-invalid'}`}>
-        {isValid ? 'Valid' : 'Invalid'}
-      </span>
-    );
-  };
-
   const handleViewTicket = (ticketNumber) => {
     navigate(`/ticket-details/${ticketNumber}`);
   };
 
+  // Boarding status badge (one status → colour mapping, see StatusBadge)
+  const renderBoardingStatus = (ticket, size) => {
+    const status = ticket?.boarding_status;
+    if (!status) {
+      return <span className="kcq-badge tone-neu">N/A</span>;
+    }
+    return <StatusBadge status={status} size={size} />;
+  };
+
+  const tripRoute = (trip) => (trip ? `${trip.origin} → ${trip.destination}` : 'N/A');
+
+  const renderResult = () => {
+    if (isLoading) {
+      return (
+        <section className="kcq-card scan-result is-loading" aria-busy="true" aria-label="Validating ticket">
+          <div className="scan-result-head">
+            <Skeleton className="scan-skel-icon" />
+            <div className="scan-result-heading scan-skel-heading">
+              <Skeleton width="55%" height={22} />
+              <Skeleton width="75%" height={12} />
+            </div>
+          </div>
+          <div className="scan-result-body">
+            {[0, 1, 2, 3, 4].map((k) => (
+              <div className="scan-field" key={k}>
+                <Skeleton width={60} height={10} />
+                <Skeleton width="80%" height={18} />
+              </div>
+            ))}
+          </div>
+        </section>
+      );
+    }
+
+    if (!lastScanned) {
+      return (
+        <section className="kcq-card scan-result is-idle">
+          <EmptyState
+            icon={LuScanLine}
+            title="Waiting for a scan"
+            text="The result appears here as soon as a ticket is scanned or entered."
+          />
+        </section>
+      );
+    }
+
+    const isValid = !!lastScanned.valid;
+    const ticket = lastScanned.ticket;
+    const trip = ticket?.trip;
+    const ResultIcon = isValid ? LuCheckCircle2 : LuXCircle;
+
+    return (
+      <section className={`kcq-card scan-result ${isValid ? 'is-valid' : 'is-invalid'}`}>
+        <div className="scan-result-head">
+          <ResultIcon size={48} strokeWidth={2} aria-hidden="true" className="scan-result-icon" />
+          <div className="scan-result-heading">
+            <span className="scan-result-title">{isValid ? 'Valid ticket' : 'Invalid ticket'}</span>
+            {lastScanned.message && <span className="scan-result-msg">{lastScanned.message}</span>}
+          </div>
+          {ticket?.ticket_number && <span className="scan-result-no">{ticket.ticket_number}</span>}
+        </div>
+
+        <dl className="scan-result-body">
+          {ticket && (
+            <>
+              <div className="scan-field is-wide">
+                <dt>Passenger</dt>
+                <dd className="scan-value-xl">{ticket.passenger?.name || 'N/A'}</dd>
+              </div>
+              <div className="scan-field">
+                <dt>Seat</dt>
+                <dd className="scan-value-xl">{ticket.seat_number || 'N/A'}</dd>
+              </div>
+              <div className="scan-field is-wide">
+                <dt>Trip</dt>
+                <dd>
+                  <span className="scan-value-lg">{tripRoute(trip)}</span>
+                  {trip?.id && (
+                    <span className="scan-trip-meta">
+                      Trip #{trip.id} · {formatDateTime(trip.departure_time)}
+                    </span>
+                  )}
+                </dd>
+              </div>
+              <div className="scan-field">
+                <dt>Status</dt>
+                <dd>{renderBoardingStatus(ticket, 'lg')}</dd>
+              </div>
+              <div className="scan-field">
+                <dt>Issued</dt>
+                <dd className="scan-value-md">{formatDateTime(ticket.issue_date)}</dd>
+              </div>
+            </>
+          )}
+          <div className="scan-field">
+            <dt>Scanned at</dt>
+            <dd className="scan-value-md">{formatDateTime(lastScanned.timestamp)}</dd>
+          </div>
+          {ticket && (
+            <div className="scan-field is-action">
+              <button
+                type="button"
+                className="btn btn-outline"
+                onClick={() => handleViewTicket(ticket.ticket_number)}
+              >
+                <LuEye size={16} {...ICON} />
+                View ticket
+              </button>
+            </div>
+          )}
+        </dl>
+      </section>
+    );
+  };
+
   return (
-    <div>
-      <Navbar />
-      <Container fluid className="py-4 px-4">
-        <Card className="shadow-sm border-0 mb-4">
-          <Card.Header className="card-header-primary">
-            <h4 className="mb-0">{isScanning ? 'Scanning...' : 'Ticket Scanner'}</h4>
-          </Card.Header>
-          <Card.Body>
-            <Row>
-              <Col lg={7}>
-                <p className="mb-3">
-                  Use the QR code scanner to scan a ticket, or enter the ticket number manually.
-                  {isScanning && <strong className="text-warning"> Scanner detected!</strong>}
-                </p>
-                
-                <Form onSubmit={handleSubmit} className={isScanning ? 'scanner-active scanning mb-4' : 'scanner-active mb-4'}>
-                  <Form.Group className="mb-3 position-relative">
-                    <Form.Label>Ticket Number</Form.Label>
-                    <Form.Control
-                      type="text"
-                      placeholder="Scan or enter ticket number"
-                      value={ticketNumber}
-                      onChange={handleInputChange}
-                      ref={inputRef}
-                      autoFocus
-                      readOnly={isLoading || isScanning}
-                      className="scanner-input"
-                      style={{ borderColor: isScanning ? THEME.warning : THEME.primary }}
-                    />
-                    {isScanning && (
-                      <div className="scanning-indicator" style={{ backgroundColor: THEME.warning }}>
-                        <Spinner animation="border" size="sm" className="me-2" />
-                        Reading...
-                      </div>
-                    )}
-                  </Form.Group>
-                  
-                  <div className="d-grid">
-                    <Button 
-                      type="submit" 
-                      disabled={isLoading || !ticketNumber.trim() || isScanning}
-                      style={{ backgroundColor: THEME.primary, borderColor: THEME.primary }}
-                    >
-                      {isLoading ? (
-                        <>
-                          <Spinner as="span" animation="border" size="sm" role="status" aria-hidden="true" className="me-2" />
-                          Validating...
-                        </>
-                      ) : 'Validate Ticket'}
-                    </Button>
-                  </div>
-                </Form>
-                
-                {error && (
-                  <Alert variant="danger" className="mt-3">
-                    {error}
-                  </Alert>
-                )}
-                
-                {lastScanned && (
-                  <Card className="border-0 shadow-sm mt-4">
-                    <Card.Header
-                      className={lastScanned.valid ? 'validation-header' : 'validation-header-invalid'}
-                    >
-                      <h5 className="mb-0">
-                        {lastScanned.valid ? 'Valid Ticket' : 'Invalid Ticket'}
-                      </h5>
-                    </Card.Header>
-                    <Card.Body>
-                      <p className="mb-2">
-                        <strong>Status:</strong> {lastScanned.message}
-                      </p>
-                      <p className="mb-0">
-                        <strong>Scanned at:</strong> {formatTimestamp(lastScanned.timestamp)}
-                      </p>
-                      
-                      {lastScanned.ticket && (
-                        <div className="mt-3 pt-3 border-top">
-                          <h6>Ticket Details</h6>
-                          <Row>
-                            <Col md={6}>
-                              <p className="mb-1"><strong>Ticket Number:</strong> {lastScanned.ticket.ticket_number}</p>
-                              <p className="mb-1"><strong>Passenger:</strong> {lastScanned.ticket.passenger?.name || 'N/A'}</p>
-                              <p className="mb-1">
-                                <strong>Status:</strong>{' '}
-                                {renderBoardingStatus(lastScanned.ticket)}
-                              </p>
-                            </Col>
-                            <Col md={6}>
-                              <p className="mb-1"><strong>Trip:</strong> {lastScanned.ticket.trip?.origin} to {lastScanned.ticket.trip?.destination}</p>
-                              <p className="mb-1"><strong>Seat:</strong> {lastScanned.ticket.seat_number || 'N/A'}</p>
-                              <p className="mb-1"><strong>Issued:</strong> {formatDate(lastScanned.ticket.issue_date)}</p>
-                            </Col>
-                          </Row>
-                          <Row className="mt-3">
-                            <Col>
-                              <Button 
-                                variant="primary" 
-                                size="sm"
-                                onClick={() => handleViewTicket(lastScanned.ticket.ticket_number)}
-                                style={{ backgroundColor: THEME.primary, borderColor: THEME.primary }}
-                              >
-                                <i className="fas fa-eye me-1"></i> View Ticket
-                              </Button>
-                            </Col>
-                          </Row>
-                        </div>
-                      )}
-                    </Card.Body>
-                  </Card>
-                )}
-              </Col>
-              
-              <Col lg={5}>
-                <Card className="border-0 shadow-sm h-100">
-                  <Card.Header className="recent-scans-header">
-                    <h5 className="mb-0">Recent Scans</h5>
-                  </Card.Header>
-                  <Card.Body className="p-0">
-                    <div className="table-responsive">
-                      <Table striped hover responsive className="mt-3 recent-scans-table">
-                        <thead className="table-header">
-                          <tr>
-                            <th>Timestamp</th>
-                            <th>Ticket Number</th>
-                            <th>Passenger</th>
-                            <th>Status</th>
-                            <th>Result</th>
-                            <th>Action</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {recentScans.length === 0 ? (
-                            <tr>
-                              <td colSpan="5" className="text-center">No scans yet</td>
-                            </tr>
-                          ) : (
-                            recentScans.map((scan, index) => (
-                              <tr key={index}>
-                                <td>{formatTimestamp(scan.timestamp)}</td>
-                                <td>{scan.ticket?.ticket_number || 'N/A'}</td>
-                                <td>{scan.ticket?.passenger?.name || 'N/A'}</td>
-                                <td>
-                                  {renderBoardingStatus(scan.ticket)}
-                                </td>
-                                <td>
-                                  {renderValidationBadge(scan.valid)}
-                                </td>
-                                <td>
-                                  {scan.ticket && (
-                                    <Button 
-                                      variant="link" 
-                                      size="sm" 
-                                      onClick={() => handleViewTicket(scan.ticket.ticket_number)}
-                                      className="p-0"
-                                    >
-                                      <i className="fas fa-eye"></i>
-                                    </Button>
-                                  )}
-                                </td>
-                              </tr>
-                            ))
-                          )}
-                        </tbody>
-                      </Table>
-                    </div>
-                  </Card.Body>
-                </Card>
-              </Col>
-            </Row>
-          </Card.Body>
-        </Card>
-        
-        <Card className="shadow-sm border-0">
-          <Card.Header className="card-header-primary">
-            <h5 className="mb-0">Scanning Tips</h5>
-          </Card.Header>
-          <Card.Body>
-            <Row>
-              <Col md={6}>
-                <h6>For QR Scanner Users:</h6>
-                <ol>
-                  <li>Click in the text field to ensure it's focused</li>
-                  <li>Scan the ticket's QR code</li>
-                  <li>The scanner should automatically submit the code</li>
-                </ol>
-              </Col>
-              <Col md={6}>
-                <h6>For Manual Entry:</h6>
-                <ol>
-                  <li>Type the ticket number in the field</li>
-                  <li>Click "Validate Ticket" or press Enter</li>
-                  <li>Verify the ticket information matches the passenger</li>
-                </ol>
-              </Col>
-            </Row>
-          </Card.Body>
-        </Card>
-      </Container>
+    <div className="scan-layout">
+      <div className="scan-col">
+        <form
+          onSubmit={handleSubmit}
+          className={`kcq-card scan-card${isScanning ? ' is-scanning' : ''}`}
+        >
+          <div className="scan-card-head">
+            <label htmlFor="scan-input" className="scan-card-title">
+              Scan or type ticket number
+            </label>
+            {isScanning ? (
+              <span className="kcq-badge is-lg tone-warn scan-state" role="status">
+                <LuLoader2 size={16} {...ICON} className="kcq-spinner" />
+                Reading…
+              </span>
+            ) : (
+              <span className="kcq-badge is-lg tone-ok scan-state">
+                <span className="kcq-badge-dot" aria-hidden="true" />
+                Scanner ready
+              </span>
+            )}
+          </div>
+
+          <div className="scan-entry">
+            <span className="scan-input-wrap">
+              <LuScanLine size={26} {...ICON} />
+              <input
+                id="scan-input"
+                type="text"
+                placeholder="Scan or enter ticket number"
+                value={ticketNumber}
+                onChange={handleInputChange}
+                ref={inputRef}
+                autoFocus
+                autoComplete="off"
+                spellCheck={false}
+                readOnly={isLoading || isScanning}
+                className="kcq-input scan-input"
+              />
+            </span>
+            <button
+              type="submit"
+              className="btn btn-primary scan-submit"
+              disabled={isLoading || !ticketNumber.trim() || isScanning}
+            >
+              {isLoading ? (
+                <>
+                  <LuLoader2 size={20} {...ICON} className="kcq-spinner" />
+                  Validating…
+                </>
+              ) : (
+                <>
+                  <LuCheckCircle2 size={20} {...ICON} />
+                  Validate
+                </>
+              )}
+            </button>
+          </div>
+
+          {error && (
+            <div className="kcq-alert tone-bad scan-error" role="alert">
+              <LuAlertCircle size={16} {...ICON} />
+              <span>{error}</span>
+            </div>
+          )}
+
+          <p className="kcq-help scan-help">
+            The field stays focused. Scan the QR code on the ticket stub, or type the number and press Enter.
+          </p>
+        </form>
+
+        <div className="scan-result-region" aria-live="polite">
+          {renderResult()}
+        </div>
+      </div>
+
+      <div className="scan-col">
+        <section className="kcq-card">
+          <div className="kcq-card-head">
+            <h2 className="kcq-card-title">Recent scans</h2>
+            <span className="kcq-card-sub">Last 5</span>
+          </div>
+          {recentScans.length === 0 ? (
+            <EmptyState
+              icon={LuScanLine}
+              title="No scans yet"
+              text="Scanned tickets from this session appear here."
+            />
+          ) : (
+            <div className="kcq-table-wrap">
+              <table className="kcq-table scan-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Time</th>
+                    <th scope="col">Ticket · Passenger</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Result</th>
+                    <th scope="col"><span className="kcq-sr-only">Actions</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {recentScans.map((scan, index) => (
+                    <tr key={index}>
+                      <td className="scan-col-time">{formatTime(scan.timestamp)}</td>
+                      <td>
+                        <span className="scan-cell-ticket">
+                          <span className="kcq-cell-strong">{scan.ticket?.ticket_number || 'N/A'}</span>
+                          <span className="scan-cell-pax">{scan.ticket?.passenger?.name || 'N/A'}</span>
+                        </span>
+                      </td>
+                      <td>{renderBoardingStatus(scan.ticket)}</td>
+                      <td>
+                        <StatusBadge status={scan.valid ? 'valid' : 'invalid'} />
+                      </td>
+                      <td className="scan-col-action">
+                        {scan.ticket && (
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm btn-icon"
+                            onClick={() => handleViewTicket(scan.ticket.ticket_number)}
+                            aria-label={`View ticket ${scan.ticket.ticket_number}`}
+                            title="View ticket"
+                          >
+                            <LuEye size={16} {...ICON} />
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+
+        <section className="kcq-card scan-tips">
+          <h2 className="scan-tips-title">Scanning tips</h2>
+          <div className="scan-tips-grid">
+            <div className="scan-tip">
+              <span className="scan-tip-head">
+                <LuScanLine size={16} {...ICON} />
+                Handheld scanner
+              </span>
+              <ol>
+                <li>Keep this page open; the field refocuses itself</li>
+                <li>Scan the QR code on the ticket stub</li>
+                <li>The scanner submits automatically</li>
+              </ol>
+            </div>
+            <div className="scan-tip">
+              <span className="scan-tip-head">
+                <LuKeyboard size={16} {...ICON} />
+                Manual entry
+              </span>
+              <ol>
+                <li>Type the ticket number in the field</li>
+                <li>Press Enter or Validate</li>
+                <li>Check the name matches the passenger</li>
+              </ol>
+            </div>
+          </div>
+        </section>
+      </div>
     </div>
   );
 }
 
-export default Scanner; 
+export default Scanner;
