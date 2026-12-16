@@ -104,39 +104,29 @@ function IssueTicket() {
 
         const passengersData = response.data.passengers;
         
-        // For each passenger, get their tickets
-        const passengersWithTickets = await Promise.all(
-          passengersData.map(async (passenger) => {
-            try {
-              // Get tickets issued to this passenger
-              const ticketsResponse = await axios.get(
-                `${apiUrl}/api/tickets/by-passenger/${passenger.id}/`,
-                {
-                  headers: {
-                    Authorization: `Token ${token}`,
-                  },
-                }
-              );
-              
-              // Count the tickets
-              const ticketCount = ticketsResponse.data.length || 0;
-              
-              // Return passenger with ticket count and tickets data
-              return {
-                ...passenger,
-                total_checked_tickets: ticketCount,
-                tickets: ticketsResponse.data
-              };
-            } catch (error) {
-              console.error(`Error fetching tickets for passenger ${passenger.id}:`, error);
-              return {
-                ...passenger,
-                total_checked_tickets: 0,
-                tickets: []
-              };
-            }
-          })
-        );
+        // Get every ticket in one request, then group them by passenger
+        const ticketsByPassenger = {};
+        try {
+          const ticketsResponse = await axios.get(`${apiUrl}/api/tickets/`, {
+            headers: {
+              Authorization: `Token ${token}`,
+            },
+          });
+          ticketsResponse.data.forEach((ticket) => {
+            (ticketsByPassenger[ticket.passenger.id] ||= []).push(ticket);
+          });
+        } catch (error) {
+          console.error('Error fetching passenger tickets:', error);
+        }
+
+        const passengersWithTickets = passengersData.map((passenger) => {
+          const passengerTickets = ticketsByPassenger[passenger.id] || [];
+          return {
+            ...passenger,
+            total_checked_tickets: passengerTickets.length,
+            tickets: passengerTickets
+          };
+        });
 
         setPassengers(passengersWithTickets);
       } catch (error) {

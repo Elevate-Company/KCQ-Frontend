@@ -42,27 +42,22 @@ function SelectTrip({ trips, onSelect, error, tripsLoading = false }) {
       const token = localStorage.getItem('accessToken');
       const apiUrl = API_BASE_URL;
 
-      const bookedSeatCounts = {};
-
-      // Count held and sold seats across all routes on each sailing.
-      for (const trip of trips) {
-        try {
-          const response = await axios.get(`${apiUrl}/api/trips/${trip.id}/booked-seats/`, {
-            headers: {
-              'Content-Type': 'application/json',
-              'Authorization': `Token ${token}`,
-            },
-          });
-
-          bookedSeatCounts[trip.id] = response.data.booked_seats.length;
-        } catch (error) {
-          console.error(`Error fetching booked seats for trip ${trip.id}:`, error);
-          bookedSeatCounts[trip.id] = 0;
-        }
+      // Free seats per trip, counting held and sold seats across all routes on each sailing.
+      let seatsLeft = {};
+      try {
+        const response = await axios.get(`${apiUrl}/api/trips/seats-left/`, {
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Token ${token}`,
+          },
+        });
+        seatsLeft = response.data;
+      } catch (error) {
+        console.error('Error fetching available seats:', error);
       }
 
       const tripsWithCounts = trips.map(trip => {
-        const actualAvailableSeats = Math.max(0, trip.available_seats - bookedSeatCounts[trip.id]);
+        const actualAvailableSeats = seatsLeft[trip.id] ?? trip.available_seats;
 
         return {
           ...trip,

@@ -45,37 +45,10 @@ function PassengerList() {
 
         const passengersData = response.data.passengers;
 
-        // For each passenger, get their tickets
-        const passengersWithTickets = await Promise.all(
-          passengersData.map(async (passenger) => {
-            try {
-              // Get tickets issued to this passenger
-              const ticketsResponse = await axios.get(
-                `${apiUrl}/api/tickets/by-passenger/${passenger.id}/`,
-                {
-                  headers: {
-                    Authorization: `Token ${token}`,
-                  },
-                }
-              );
-
-              // Count the tickets
-              const ticketCount = ticketsResponse.data.length || 0;
-
-              // Return passenger with ticket count
-              return {
-                ...passenger,
-                total_checked_tickets: ticketCount
-              };
-            } catch (error) {
-              console.error(`Error fetching tickets for passenger ${passenger.id}:`, error);
-              return {
-                ...passenger,
-                total_checked_tickets: 0
-              };
-            }
-          })
-        );
+        const passengersWithTickets = passengersData.map((passenger) => ({
+          ...passenger,
+          total_checked_tickets: passenger.ticket_count ?? 0
+        }));
 
         setPassengers(passengersWithTickets);
       } catch (error) {
