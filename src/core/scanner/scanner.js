@@ -101,7 +101,7 @@ function Scanner() {
       return;
     }
 
-    validateTicket(ticketNumber);
+    validateTicket(ticketNumber.trim());
   };
 
   // Make the API call to validate the ticket
@@ -155,8 +155,16 @@ function Scanner() {
 
     } catch (err) {
       console.error('Error validating ticket:', err);
-      setError(err.response?.data?.message || 'Failed to validate ticket');
-      toast.error('Error validating ticket');
+      // Never leave the previous passenger's result on screen
+      if (err.response?.status === 404) {
+        const message = 'Ticket number not found';
+        setLastScanned({ timestamp: new Date(), valid: false, message, code });
+        toast.error(message);
+      } else {
+        setLastScanned(null);
+        setError(err.response?.data?.message || 'Failed to validate ticket. Check the connection and scan again.');
+        toast.error('Error validating ticket');
+      }
     } finally {
       setIsLoading(false);
       setTicketNumber(''); // Clear input after submission
@@ -226,7 +234,9 @@ function Scanner() {
             <span className="scan-result-title">{isValid ? 'Valid ticket' : 'Invalid ticket'}</span>
             {lastScanned.message && <span className="scan-result-msg">{lastScanned.message}</span>}
           </div>
-          {ticket?.ticket_number && <span className="scan-result-no">{ticket.ticket_number}</span>}
+          {(ticket?.ticket_number || lastScanned.code) && (
+            <span className="scan-result-no">{ticket?.ticket_number || lastScanned.code}</span>
+          )}
         </div>
 
         <dl className="scan-result-body">

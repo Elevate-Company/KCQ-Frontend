@@ -5,8 +5,9 @@ import React from 'react';
 
 // Configuration for scanner detection
 const SCANNER_CONFIG = {
-  // Maximum time between keystrokes to be considered scanner input (milliseconds)
-  maxTimeBetweenChars: 100,
+  // Maximum time between keystrokes to be considered scanner input (milliseconds).
+  // People type slower than this; slower scanners still work because their Enter submits the form.
+  maxTimeBetweenChars: 50,
   
   // Time to wait after last character before processing (milliseconds)
   completionDelay: 500,
@@ -66,69 +67,40 @@ export function createScannerDetector(onScanComplete, onScanStart, onScanError, 
   
   // Handler for keydown events
   const handleKeyDown = (event) => {
-    // Only process printable characters or Enter
-    if (
-      (event.key.length === 1 || event.key === 'Enter') &&
-      !event.ctrlKey && 
-      !event.altKey && 
-      !event.metaKey
-    ) {
-      const currentTime = new Date().getTime();
-      
-      // If this is the first character or it's been a long time since last character
-      if (!lastCharTime || (currentTime - lastCharTime) > 1000) {
-        // First character or very delayed - could be start of scanner or manual type
-        buffer = event.key;
-        isScanning = true; // Assume it might be scanning
-        if (onScanStart) {
-          onScanStart();
-        }
-      } 
-      // If characters are coming in quickly (like from a scanner)
-      else if ((currentTime - lastCharTime) < scannerConfig.maxTimeBetweenChars) {
-        // Part of scanner input
-        if (!isScanning) {
-          isScanning = true;
-          if (onScanStart) {
-            onScanStart();
-          }
-        }
-        
-        // Handle Enter key as completion
-        if (event.key === 'Enter') {
-          event.preventDefault();
-          if (buffer.length > 0) {
-            // Clear any pending timeout
-            if (timeoutId) {
-              clearTimeout(timeoutId);
-              timeoutId = null;
-            }
-            processScan();
-          }
-        } else {
-          buffer += event.key;
-          // Don't prevent default here, let the character be typed
-        }
-      } else {
-        // Probably manual typing or another source
-        buffer += event.key;
-      }
-      
-      // Update last character time
-      lastCharTime = currentTime;
-      
-      // Set a timeout to automatically process scan after delay
+    if (event.ctrlKey || event.altKey || event.metaKey) return;
+
+    if (event.key === 'Enter') {
+      // After a scan, Enter ends it. After typing by hand, the form handles Enter.
       if (isScanning) {
-        if (timeoutId) {
-          clearTimeout(timeoutId);
-        }
-        
-        timeoutId = setTimeout(() => {
-          if (buffer.length > 0) {
-            processScan();
-          }
-        }, scannerConfig.completionDelay);
+        event.preventDefault();
+        clearTimeout(timeoutId);
+        processScan();
       }
+      buffer = '';
+      return;
+    }
+
+    // Only process printable characters
+    if (event.key.length !== 1) return;
+
+    // event.timeStamp is when the key was pressed, even if the page was busy
+    const isFast = event.timeStamp - lastCharTime < scannerConfig.maxTimeBetweenChars;
+    lastCharTime = event.timeStamp;
+    // A pause means typing by hand, or the start of a new scan
+    buffer = isFast || isScanning ? buffer + event.key : event.key;
+
+    // Only a run of fast characters is a scan
+    if (!isScanning && buffer.length >= scannerConfig.minLength) {
+      isScanning = true;
+      if (onScanStart) {
+        onScanStart();
+      }
+    }
+
+    // Some scanners don't send Enter: finish when the characters stop
+    if (isScanning) {
+      clearTimeout(timeoutId);
+      timeoutId = setTimeout(processScan, scannerConfig.completionDelay);
     }
   };
   
