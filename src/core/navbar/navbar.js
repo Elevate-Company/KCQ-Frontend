@@ -31,7 +31,6 @@ import useBookingNotifications from './useBookingNotifications';
 const ROUTE_META = [
   ['/dashboard', ['Operations'], 'Dashboard'],
   ['/issue-ticket', ['Operations'], 'Issue Ticket'],
-  ['/checkout', ['Operations', 'Issue Ticket'], 'Checkout'],
   ['/ticket-details', ['Trips & Tickets', 'Manage Tickets'], 'Ticket details'],
   ['/ticket', ['Operations', 'Issue Ticket'], 'Print ticket'],
   ['/scanner', ['Operations'], 'Ticket Scanner'],

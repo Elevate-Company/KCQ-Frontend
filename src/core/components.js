@@ -25,7 +25,7 @@ const NAV_GROUPS = [
     label: 'Operations',
     items: [
       { to: '/dashboard', label: 'Dashboard', icon: LuLayoutDashboard },
-      { to: '/issue-ticket', label: 'Issue Ticket', icon: LuTicket, match: ['/checkout', '/ticket'] },
+      { to: '/issue-ticket', label: 'Issue Ticket', icon: LuTicket, match: ['/ticket'] },
       { to: '/scanner', label: 'Ticket Scanner', icon: LuScanLine },
     ],
   },

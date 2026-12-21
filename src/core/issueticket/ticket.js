@@ -36,7 +36,7 @@ const Ticket = () => {
         <EmptyState
           icon={LuTicket}
           title="No ticket data available"
-          text="Generate tickets from Checkout to print them here."
+          text="Sell tickets in Issue Ticket to print them here."
           action={
             <Link to="/issue-ticket" className="btn btn-outline btn-sm">
               Go to Issue Ticket
