@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { API_BASE_URL } from '../../config';
+import { clearSessionEnded, sessionEndedMessage } from '../../utils/session';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { LuAlertCircle, LuLoader2 } from 'react-icons/lu';
@@ -15,7 +16,11 @@ function Login() {
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(false);
     const [slow, setSlow] = useState(false);
+    // Sent here because the saved login stopped working (see utils/session.js).
+    const [notice] = useState(sessionEndedMessage);
     const navigate = useNavigate();
+
+    useEffect(() => { clearSessionEnded(); }, []);
 
     const handleSubmit = async (event) => {
         event.preventDefault();
@@ -68,6 +73,12 @@ function Login() {
                     <h1 className="auth-title">Welcome to KCQ Express</h1>
                     <p className="auth-sub">Sign in with your username and password.</p>
                 </div>
+                {notice && !error && (
+                    <div className="kcq-alert tone-warn" role="status">
+                        <LuAlertCircle size={16} strokeWidth={1.75} aria-hidden="true" />
+                        <span>{notice}</span>
+                    </div>
+                )}
                 {error && (
                     <div className="kcq-alert tone-bad" role="alert">
                         <LuAlertCircle size={16} strokeWidth={1.75} aria-hidden="true" />
