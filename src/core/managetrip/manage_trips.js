@@ -176,7 +176,8 @@ function ManageTrips() {
                   <SkeletonRows rows={Math.min(itemsPerPage, 10)} cols={8} />
                 ) : (
                   currentTrips.map(({ trip, status }) => (
-                    <ManageTripCard key={trip.id} trip={trip} tripStatus={status} />
+                    <ManageTripCard key={trip.id} trip={trip} tripStatus={status}
+                      onDeleted={(id) => setTrips((list) => list.filter((t) => t.id !== id))} />
                   ))
                 )}
               </tbody>

@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import '../../css/managetrip/managetripcard.css';
 import { Modal } from 'react-bootstrap';
-import { LuArrowRight, LuTrash2 } from 'react-icons/lu';
+import { LuAlertCircle, LuArrowRight, LuLoader2, LuTrash2 } from 'react-icons/lu';
+import { toast } from 'react-toastify';
 import axios from 'axios';
 import { Link, useNavigate } from 'react-router-dom';
 import StatusBadge from '../../components/ui/StatusBadge';
@@ -12,9 +13,11 @@ import { API_BASE_URL } from '../../config';
  * One row of the Manage Trips table (rendered inside <tbody>), plus its
  * delete-with-reason dialog. The dialog is portalled to <body> by react-bootstrap.
  */
-function ManageTripCard({ trip, tripStatus }) {
+function ManageTripCard({ trip, tripStatus, onDeleted }) {
   const [showModal, setShowModal] = useState(false);
   const [reason, setReason] = useState('');
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
   const navigate = useNavigate();
   const apiUrl = API_BASE_URL;
 
@@ -34,7 +37,19 @@ function ManageTripCard({ trip, tripStatus }) {
     ? (ferry_boat.name || ferry_boat.slug || 'N/A')
     : (ferry_boat || 'N/A');
 
+  const openDelete = () => {
+    setDeleteError('');
+    setShowModal(true);
+  };
+
+  const closeDelete = () => {
+    if (!deleting) setShowModal(false);
+  };
+
   const handleDelete = async () => {
+    if (deleting) return;
+    setDeleting(true);
+    setDeleteError('');
     try {
       const token = localStorage.getItem('accessToken');
       await axios.delete(`${apiUrl}/api/trips/${id}/`, {
@@ -46,13 +61,14 @@ function ManageTripCard({ trip, tripStatus }) {
           reason,
         },
       });
-      console.log('Trip deleted with reason:', reason);
       setShowModal(false);
-
-      // Optional: Refresh the page or remove the trip from the list
-      window.location.reload();
+      toast.success(`Trip #${id} deleted`);
+      onDeleted?.(id);
     } catch (error) {
-      console.error('Error deleting trip:', error);
+      // e.g. the trip already has tickets or online bookings
+      setDeleteError(error.response?.data?.detail || "Couldn't delete the trip. Try again.");
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -107,7 +123,7 @@ function ManageTripCard({ trip, tripStatus }) {
             <button
               type="button"
               className="btn btn-ghost btn-icon btn-sm trips-delete"
-              onClick={() => setShowModal(true)}
+              onClick={openDelete}
               title="Delete trip"
               aria-label={`Delete trip #${id}, ${origin} to ${destination}`}
             >
@@ -119,7 +135,7 @@ function ManageTripCard({ trip, tripStatus }) {
 
       <Modal
         show={showModal}
-        onHide={() => setShowModal(false)}
+        onHide={closeDelete}
         centered
         aria-labelledby={`trip-delete-title-${id}`}
       >
@@ -136,6 +152,12 @@ function ManageTripCard({ trip, tripStatus }) {
               </p>
             </div>
           </div>
+          {deleteError && (
+            <div className="kcq-alert tone-bad" role="alert">
+              <LuAlertCircle size={16} strokeWidth={1.75} aria-hidden="true" />
+              <span>{deleteError}</span>
+            </div>
+          )}
           <div className="kcq-field">
             <label className="kcq-field-label" htmlFor={`trip-delete-reason-${id}`}>
               Reason for deletion
@@ -147,17 +169,20 @@ function ManageTripCard({ trip, tripStatus }) {
               placeholder="Enter reason"
               value={reason}
               onChange={(e) => setReason(e.target.value)}
+              disabled={deleting}
               autoFocus
             />
           </div>
         </Modal.Body>
         <Modal.Footer>
-          <button type="button" className="btn btn-outline" onClick={() => setShowModal(false)}>
+          <button type="button" className="btn btn-outline" onClick={closeDelete} disabled={deleting}>
             Cancel
           </button>
-          <button type="button" className="btn btn-danger" onClick={handleDelete}>
-            <LuTrash2 size={16} strokeWidth={1.75} aria-hidden="true" />
-            Delete trip
+          <button type="button" className="btn btn-danger" onClick={handleDelete} disabled={deleting}>
+            {deleting
+              ? <LuLoader2 size={16} strokeWidth={1.75} className="kcq-spinner" aria-hidden="true" />
+              : <LuTrash2 size={16} strokeWidth={1.75} aria-hidden="true" />}
+            {deleting ? 'Deleting…' : 'Delete trip'}
           </button>
         </Modal.Footer>
       </Modal>
