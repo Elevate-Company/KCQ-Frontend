@@ -89,3 +89,12 @@
     padding: 24px;
   }
 }
+
+.auth-submit { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.auth-wait {
+  margin: -4px 0 0;
+  font-size: var(--fs-sm);
+  line-height: 20px;
+  color: var(--ink-muted);
+  text-align: center;
+}

@@ -2,35 +2,45 @@ import React, { useState } from 'react';
 import { API_BASE_URL } from '../../config';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
-import { LuAlertCircle } from 'react-icons/lu';
+import { LuAlertCircle, LuLoader2 } from 'react-icons/lu';
 import '../../css/auth/login.css';
 import logo from '../../assets/Logo1.png';
+
+// After this long without an answer, say the server is waking up (Render's free plan sleeps).
+const SLOW_MS = 5000;
 
 function Login() {
     const [username, setUsername] = useState('');
     const [password, setPassword] = useState('');
     const [error, setError] = useState('');
+    const [loading, setLoading] = useState(false);
+    const [slow, setSlow] = useState(false);
     const navigate = useNavigate();
 
     const handleSubmit = async (event) => {
         event.preventDefault();
+        if (loading) return;
         setError('');
+        setLoading(true);
+        setSlow(false);
+        const slowTimer = setTimeout(() => setSlow(true), SLOW_MS);
 
         try {
-            const apiUrl = API_BASE_URL;
-            const response = await fetch(`${apiUrl}/api/auth/login/`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify({ username, password }),
-            });
-
-            const data = await response.json();
+            let response;
+            try {
+                response = await fetch(`${API_BASE_URL}/api/auth/login/`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, password }),
+                });
+            } catch {
+                throw new Error("Can't reach the server. Check the internet connection and try again.");
+            }
+            const data = await response.json().catch(() => ({}));
 
             if (!response.ok) {
-                console.error('Login failed:', data);
-                throw new Error(data.error || 'Login failed');
+                throw new Error(data.error || data.detail
+                    || (response.status >= 500 ? 'The server had a problem. Try again in a moment.' : 'Login failed. Check your username and password.'));
             }
 
             localStorage.setItem('accessToken', data.token);
@@ -40,11 +50,13 @@ function Login() {
             localStorage.setItem('employeeNumber', data.employee_number);
             toast.success('Login successful!');
             navigate('/dashboard', { replace: true });
-
-        } catch (error) {
-            console.error('Error during login:', error);
-            setError(error.message || 'Login failed. Please check your credentials and try again.');
-            toast.error(error.message || 'Login failed. Please check your credentials and try again.');
+        } catch (err) {
+            setError(err.message);
+            toast.error(err.message);
+            setLoading(false);
+        } finally {
+            clearTimeout(slowTimer);
+            setSlow(false);
         }
     };
 
@@ -74,6 +86,7 @@ function Login() {
                             autoComplete="username"
                             value={username}
                             onChange={(e) => setUsername(e.target.value)}
+                            disabled={loading}
                             required
                         />
                     </div>
@@ -88,6 +101,7 @@ function Login() {
                             autoComplete="current-password"
                             value={password}
                             onChange={(e) => setPassword(e.target.value)}
+                            disabled={loading}
                             required
                         />
                     </div>
@@ -106,7 +120,15 @@ function Login() {
                         </button>
                     </div>
 
-                    <button type="submit" className="btn btn-primary auth-submit">Log in</button>
+                    <button type="submit" className="btn btn-primary auth-submit" disabled={loading} aria-busy={loading}>
+                        {loading && <LuLoader2 size={16} className="kcq-spinner" aria-hidden="true" />}
+                        {loading ? 'Signing in…' : 'Log in'}
+                    </button>
+                    {slow && (
+                        <p className="auth-wait" role="status">
+                            The server is waking up. This can take up to a minute.
+                        </p>
+                    )}
                 </form>
             </div>
         </div>
