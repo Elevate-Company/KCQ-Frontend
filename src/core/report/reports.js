@@ -15,6 +15,7 @@ import {
 import EmptyState from '../../components/ui/EmptyState';
 import { peso, formatNumber } from '../../utils/format';
 import { soldTickets } from '../../utils/tickets';
+import { averageOccupancy, completedTripCount } from './reportMath';
 import '../../css/report/reports.css';
 
 const ICON = { strokeWidth: 1.75, 'aria-hidden': true };
@@ -115,10 +116,11 @@ function Reports() {
               ticketsSold: 0,
               revenue: 0,
               baggageFees: 0,
-              availableSeats: ticket.trip.available_seats,
+              tickets: [],
             };
           }
           routeStats[route].ticketsSold++;
+          routeStats[route].tickets.push(ticket);
           routeStats[route].revenue += parseFloat(ticket.price);
           
           // Add baggage fees to route stats
@@ -139,7 +141,7 @@ function Reports() {
           revenue: routeStats[route].revenue,
           baggageFees: routeStats[route].baggageFees,
           totalRevenue: routeStats[route].revenue + routeStats[route].baggageFees,
-          occupancy: ((routeStats[route].ticketsSold / routeStats[route].availableSeats) * 100).toFixed(1),
+          occupancy: averageOccupancy(routeStats[route].tickets),
         }));
         routeStatsArray.sort((a, b) => b.ticketsSold - a.ticketsSold);
         setRouteStats(routeStatsArray.slice(0, 3));
@@ -171,15 +173,9 @@ function Reports() {
             'Content-Type': 'application/json',
             'Authorization': `Token ${token}`,
           },
-          params: {
-            start_date: startDate,
-            end_date: endDate,
-          },
         });
-        const data = response.data;
-        console.log('Trips data:', data); // Log the trips data for debugging
-        const completedTrips = data.filter(trip => trip.status === 'completed').length;
-        setTotalTripsCompleted(completedTrips);
+        // Trips have no status field: a trip is completed once it has arrived.
+        setTotalTripsCompleted(completedTripCount(response.data, startDate, endDate));
       } catch (error) {
         console.error('Error fetching total trips completed:', error);
         setError('Failed to fetch total trips completed');
