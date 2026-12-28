@@ -5,6 +5,7 @@ import { LuBanknote } from 'react-icons/lu';
 import { API_BASE_URL } from '../../config';
 import { SkeletonStatTiles } from '../../components/ui/Skeleton';
 import { peso } from '../../utils/format';
+import { soldTickets } from '../../utils/tickets';
 
 function TicketSales() {
   const [totalSales, setTotalSales] = useState(0);
@@ -21,8 +22,7 @@ function TicketSales() {
             'Authorization': `Token ${token}`,
           },
         });
-        const data = response.data;
-        const total = data.reduce((sum, ticket) => sum + parseFloat(ticket.price), 0);
+        const total = soldTickets(response.data).reduce((sum, ticket) => sum + parseFloat(ticket.price), 0);
         setTotalSales(total);
       } catch (error) {
         console.error('Error fetching ticket sales:', error);

@@ -5,6 +5,7 @@ import { LuTicket } from 'react-icons/lu';
 import { API_BASE_URL } from '../../config';
 import { SkeletonStatTiles } from '../../components/ui/Skeleton';
 import { formatNumber } from '../../utils/format';
+import { soldTickets } from '../../utils/tickets';
 
 function TicketSold() {
   const [ticketsSold, setTicketsSold] = useState(0);
@@ -21,9 +22,7 @@ function TicketSold() {
             'Authorization': `Token ${token}`,
           },
         });
-        console.log('Response status:', response.status);
-        console.log('Response headers:', response.headers);
-        setTicketsSold(response.data.length);
+        setTicketsSold(soldTickets(response.data).length);
       } catch (error) {
         console.error('Error fetching tickets:', error);
         setError('Failed to fetch tickets');

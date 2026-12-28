@@ -14,6 +14,7 @@ import {
 } from 'react-icons/lu';
 import EmptyState from '../../components/ui/EmptyState';
 import { peso, formatNumber } from '../../utils/format';
+import { soldTickets } from '../../utils/tickets';
 import '../../css/report/reports.css';
 
 const ICON = { strokeWidth: 1.75, 'aria-hidden': true };
@@ -75,8 +76,7 @@ function Reports() {
           },
         });
         
-        const tickets = response.data;
-        console.log('Tickets data:', tickets);
+        const tickets = soldTickets(response.data);
         
         setTotalTicketsSold(tickets.length);
         let revenue = 0;
