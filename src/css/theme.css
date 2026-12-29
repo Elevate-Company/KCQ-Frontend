@@ -634,7 +634,9 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--primary); }
 .kcq-table td.kcq-cell-strong, .kcq-table .kcq-cell-strong { color: var(--ink); font-weight: 500; }
 .kcq-table tbody tr:last-child td, .table > tbody > tr:last-child > * { border-bottom: 0; }
 .kcq-table tr.is-clickable { cursor: pointer; }
-.kcq-table-wrap { width: 100%; overflow-x: auto; }
+/* position: relative keeps hidden screen-reader labels (.kcq-sr-only) inside the scroll box;
+   without it they escape and make the whole page scroll sideways on phones. */
+.kcq-table-wrap { position: relative; width: 100%; overflow-x: auto; }
 .kcq-table-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 20px; border-top: 1px solid var(--border); font-size: var(--fs-sm); color: var(--ink-muted); }
 .kcq-table-controls { display: flex; justify-content: flex-end; flex-wrap: wrap; align-items: end; gap: 12px 20px; padding: 12px 20px; border-bottom: 1px solid var(--border); }
 .kcq-table-controls > div { display: grid; gap: 4px; }
