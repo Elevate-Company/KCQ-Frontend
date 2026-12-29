@@ -15,6 +15,7 @@ import Reports from './core/report/reports';
 import Settings from './core/settings/settings';
 import ProfileCard from './core/navbar/profilecard';
 import ProtectedRoute from './components/protectedroute';
+import GuestRoute from './components/guestroute';
 import AddTrip from './core/managetrip/addtrip';
 import TripDetails from './core/managetrip/trip-details';
 import TicketDetails from './core/manageticket/ticket-details';
@@ -23,6 +24,7 @@ import NeedHelp from './core/help/needhelp';
 import AddPassenger from './core/addpassenger';
 import Ticket from './core/issueticket/ticket';
 import Scanner from './core/scanner/scanner';
+import NotFound from './core/notfound';
 // Design system tokens + Bootstrap overrides. Must stay AFTER bootstrap.min.css.
 import './css/theme.css';
 
@@ -45,7 +47,7 @@ function App() {
                 progressClassName="custom-progress-bar"
             />
             <Routes>
-                <Route path="/login" element={<Login />} />
+                <Route path="/login" element={<GuestRoute><Login /></GuestRoute>} />
                 <Route path="/forgot-password" element={<ForgotPassword />} />
 
                 <Route
@@ -75,6 +77,7 @@ function App() {
                     <Route path="add-passenger" element={<AddPassenger />} /> 
                     <Route path="ticket" element={<Ticket />} />
                     <Route path="scanner" element={<Scanner />} />
+                    <Route path="*" element={<NotFound />} />
                 </Route>
             </Routes>
         </Router>
