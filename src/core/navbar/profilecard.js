@@ -5,6 +5,7 @@ import axios from 'axios';
 import { LuAlertCircle } from 'react-icons/lu';
 import Skeleton from '../../components/ui/Skeleton';
 import { initials } from '../../utils/format';
+import { roleLabel } from '../../utils/role';
 
 function ProfileCard() {
   const [userData, setUserData] = useState({
@@ -40,7 +41,8 @@ function ProfileCard() {
           last_name: data.last_name || 'N/A',
           email: data.email || 'N/A',
           mobile_number: data.mobile_number || 'N/A',
-          profile_image: data.profile_image ? `${apiUrl}${data.profile_image}` : null
+          profile_image: data.profile_image ? `${apiUrl}${data.profile_image}` : null,
+          role: data.role,
         });
 
         setLoading(false);
@@ -101,7 +103,7 @@ function ProfileCard() {
               </span>
               <div className="prof-identity-text">
                 <span className="prof-name">{fullName}</span>
-                <span className="kcq-muted">Employee</span>
+                <span className="kcq-muted">{roleLabel(userData.role)}</span>
               </div>
             </div>
 

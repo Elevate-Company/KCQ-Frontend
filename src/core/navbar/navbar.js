@@ -20,6 +20,7 @@ import '../../css/navbar/navbar.css';
 import { API_BASE_URL } from '../../config';
 import { initials } from '../../utils/format';
 import { recordLogout } from '../../utils/session';
+import { roleLabel } from '../../utils/role';
 import useBookingNotifications from './useBookingNotifications';
 
 /*
@@ -93,6 +94,7 @@ function Navbar({ onToggleSidebar, sidebarCollapsed }) {
   const [openMenu, setOpenMenu] = useState(null); // 'notifications' | 'account' | null
   const [scheduleNotifications, setNotifications] = useState(loadNotifications);
   const [userProfileImage, setUserProfileImage] = useState(null);
+  const [role, setRole] = useState(() => localStorage.getItem('role') || '');
   const [showLogoutModal, setShowLogoutModal] = useState(false);
 
   const firstName = localStorage.getItem('firstName') || '';
@@ -115,6 +117,10 @@ function Navbar({ onToggleSidebar, sidebarCollapsed }) {
         const response = await axios.get(`${API_BASE_URL}/api/accounts/my-account/`, {
           headers: { Authorization: `Token ${token}` },
         });
+        if (response.data && response.data.role) {
+          localStorage.setItem('role', response.data.role);
+          setRole(response.data.role);
+        }
         if (response.data && response.data.profile_image) {
           setUserProfileImage(`${API_BASE_URL}${response.data.profile_image}`);
         }
@@ -325,7 +331,7 @@ function Navbar({ onToggleSidebar, sidebarCollapsed }) {
             {avatar(false)}
             <span className="kcq-account-text">
               <span className="kcq-account-name">{displayName}</span>
-              <span className="kcq-account-role">Employee</span>
+              <span className="kcq-account-role">{roleLabel(role)}</span>
             </span>
             <LuChevronDown size={16} strokeWidth={1.75} style={{ color: 'var(--ink-muted)' }} aria-hidden="true" />
           </button>
@@ -336,7 +342,7 @@ function Navbar({ onToggleSidebar, sidebarCollapsed }) {
                 {avatar(true)}
                 <span style={{ display: 'flex', flexDirection: 'column', lineHeight: '18px', minWidth: 0 }}>
                   <span style={{ fontWeight: 600 }}>{displayName}</span>
-                  <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--ink-muted)' }}>Employee</span>
+                  <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--ink-muted)' }}>{roleLabel(role)}</span>
                 </span>
               </div>
               <button type="button" role="menuitem" className="kcq-menu-item" onClick={() => goTo('/profile')}>
