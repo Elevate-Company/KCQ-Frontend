@@ -131,7 +131,7 @@ function Components() {
       {isMobile && mobileOpen && <div className="kcq-overlay" onClick={closeMobile} aria-hidden="true" />}
 
       <aside className={sidebarClass} aria-label="Main navigation">
-        <NavLink to="/dashboard" className="kcq-sidebar-brand" aria-label="KCQ Express home">
+        <NavLink to="/dashboard" className="kcq-sidebar-brand" aria-label="KCQ Express home" onClick={closeMobile}>
           <img src={logo} alt="" />
           {!(collapsed && !isMobile) && <span>KCQ Express</span>}
         </NavLink>
