@@ -5,6 +5,7 @@ import { LuPlus, LuArrowRight, LuShip, LuAlertCircle, LuCheckCircle2, LuLoader2 
 import '../../css/managetrip/addtrip.css';
 import { API_BASE_URL } from '../../config';
 import { formatDuration, manilaInputToISO } from '../../utils/format';
+import { apiErrorMessage } from '../../utils/apiError';
 
 const ICON = { size: 16, strokeWidth: 1.75, 'aria-hidden': true };
 
@@ -60,6 +61,9 @@ function AddTrip() {
     if (arrivalDate <= departureDate) {
       return 'Arrival time must be after departure time';
     }
+    if (new Date(manilaInputToISO(departure)) <= new Date()) {
+      return 'Departure time must be in the future';
+    }
     
     return null;
   };
@@ -108,7 +112,7 @@ function AddTrip() {
       }, 1500);
     } catch (error) {
       console.error('Error creating trip:', error);
-      setError('Failed to create trip. Please check your inputs and try again.');
+      setError(apiErrorMessage(error, 'Failed to create trip. Please check your inputs and try again.'));
     } finally {
       setLoading(false);
     }

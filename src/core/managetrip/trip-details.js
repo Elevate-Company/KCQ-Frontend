@@ -23,6 +23,7 @@ import StatusBadge from '../../components/ui/StatusBadge';
 import EmptyState from '../../components/ui/EmptyState';
 import { Skeleton, SkeletonRows } from '../../components/ui/Skeleton';
 import { formatDate, formatTime, formatDateTime, formatDuration, manilaInputToISO } from '../../utils/format';
+import { apiErrorMessage } from '../../utils/apiError';
 
 const ICON = { size: 16, strokeWidth: 1.75, 'aria-hidden': true };
 
@@ -270,6 +271,11 @@ function TripDetails() {
     if (arrivalDate <= departureDate) {
       return 'Arrival time must be after departure time';
     }
+    // Only a new departure time has to be in the future: a trip that already left can still get a new arrival.
+    const newDeparture = new Date(manilaInputToISO(departureTime));
+    if (newDeparture.getTime() !== new Date(trip.departure_time).getTime() && newDeparture <= new Date()) {
+      return 'Departure time must be in the future';
+    }
     
     return null;
   };
@@ -341,7 +347,7 @@ function TripDetails() {
       }, 1500);
     } catch (error) {
       console.error('Error updating trip schedule:', error);
-      setUpdateError('Failed to update schedule. Please check your inputs and try again.');
+      setUpdateError(apiErrorMessage(error, 'Failed to update schedule. Please check your inputs and try again.'));
     } finally {
       setUpdateLoading(false);
     }
