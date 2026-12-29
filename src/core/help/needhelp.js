@@ -7,7 +7,7 @@ const SUPPORT_EMAIL = 'elevatesolutionagency@gmail.com';
 const FAQS = [
   {
     q: 'How do I reset my password?',
-    a: 'You can reset your password by clicking on the "Forgot Password" link on the login page.',
+    a: 'On the login page, click "Forgot password?" and enter the email on your account. We\'ll email you a link to set a new password; it works once and expires in 1 hour. If your account has no email, ask your admin to reset it.',
   },
   {
     q: 'How do I contact customer support?',

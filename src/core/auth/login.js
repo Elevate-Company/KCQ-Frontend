@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { API_BASE_URL } from '../../config';
 import { clearSessionEnded, sessionEndedMessage } from '../../utils/session';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
-import { LuAlertCircle, LuLoader2 } from 'react-icons/lu';
+import { LuAlertCircle, LuCheckCircle2, LuLoader2 } from 'react-icons/lu';
 import '../../css/auth/login.css';
 import logo from '../../assets/Logo1.png';
 
@@ -19,6 +19,8 @@ function Login() {
     // Sent here because the saved login stopped working (see utils/session.js).
     const [notice] = useState(sessionEndedMessage);
     const navigate = useNavigate();
+    // Sent here after setting a new password (see resetpassword.js).
+    const done = useLocation().state?.notice || '';
 
     useEffect(() => { clearSessionEnded(); }, []);
 
@@ -73,7 +75,13 @@ function Login() {
                     <h1 className="auth-title">Welcome to KCQ Express</h1>
                     <p className="auth-sub">Sign in with your username and password.</p>
                 </div>
-                {notice && !error && (
+                {done && !error && (
+                    <div className="kcq-alert tone-ok" role="status">
+                        <LuCheckCircle2 size={16} strokeWidth={1.75} aria-hidden="true" />
+                        <span>{done}</span>
+                    </div>
+                )}
+                {notice && !done && !error && (
                     <div className="kcq-alert tone-warn" role="status">
                         <LuAlertCircle size={16} strokeWidth={1.75} aria-hidden="true" />
                         <span>{notice}</span>

@@ -4,6 +4,7 @@ import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import Login from './core/auth/login';
 import ForgotPassword from './core/auth/forgotpassword';
+import ResetPassword from './core/auth/resetpassword';
 import Dashboard from './core/components';
 import DashboardScreen from './core/dashboard/dashboard';
 import IssueTicket from './core/issueticket/issue_ticket';
@@ -49,6 +50,8 @@ function App() {
             <Routes>
                 <Route path="/login" element={<GuestRoute><Login /></GuestRoute>} />
                 <Route path="/forgot-password" element={<ForgotPassword />} />
+                {/* Opened from the forgot-password email; works logged in or out. */}
+                <Route path="/reset-password" element={<ResetPassword />} />
 
                 <Route
                     path="/"
