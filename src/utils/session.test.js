@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import Login from '../core/auth/login';
-import { installSessionGuard, resetSessionGuard, SESSION_ENDED_KEY } from './session';
+import { installSessionGuard, recordLogout, resetSessionGuard, SESSION_ENDED_KEY } from './session';
 
 // Run the guard's error handler directly, the way axios would on a failed request.
 const fail = (status) => {
@@ -53,4 +53,17 @@ test('the login page explains why, once', () => {
   unmount();
   render(<MemoryRouter><Login /></MemoryRouter>);
   expect(screen.queryByText(/session has ended/)).toBeNull();
+});
+
+test('logging out tells the server with the saved login', async () => {
+  const client = { post: jest.fn().mockResolvedValue({}) };
+  localStorage.setItem('accessToken', 'tok');
+  await recordLogout(client, 'https://api');
+  expect(client.post).toHaveBeenCalledWith('https://api/api/auth/logout/', null, { headers: { Authorization: 'Token tok' } });
+});
+
+test('logging out still works when the server call fails', async () => {
+  const client = { post: jest.fn().mockRejectedValue(new Error('offline')) };
+  localStorage.setItem('accessToken', 'tok');
+  await expect(recordLogout(client, 'https://api')).resolves.toBeUndefined();
 });

@@ -39,3 +39,12 @@ export function installSessionGuard(client) {
 export function resetSessionGuard() {
   ending = false;
 }
+
+// Tell the server someone logged out, for the Activity Logs. Never blocks or fails the logout.
+export function recordLogout(client, apiBase) {
+  const token = localStorage.getItem('accessToken');
+  if (!token) return Promise.resolve();
+  return client
+    .post(`${apiBase}/api/auth/logout/`, null, { headers: { Authorization: `Token ${token}` } })
+    .catch(() => {});
+}

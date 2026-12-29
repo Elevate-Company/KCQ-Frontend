@@ -4,6 +4,7 @@ import '../../css/settings/changepassword.css';
 import axios from 'axios';
 import { LuAlertCircle, LuCheckCircle2, LuKeyRound, LuLogOut } from 'react-icons/lu';
 import { API_BASE_URL } from '../../config';
+import { recordLogout } from '../../utils/session';
 
 function ChangePassword() {
   const navigate = useNavigate();
@@ -16,6 +17,7 @@ function ChangePassword() {
   const handleLogout = () => {
     const confirmLogout = window.confirm('Are you sure you want to log out?');
     if (confirmLogout) {
+      recordLogout(axios, API_BASE_URL);
       localStorage.clear();
       alert('Logged out!');
       navigate('/login');

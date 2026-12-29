@@ -52,6 +52,12 @@
 
 .logs-table .logs-details {
   color: var(--ink-soft);
+  /* Details like "departure 7:00 AM → 8:00 AM" must be readable in full. */
+  white-space: normal;
+  overflow-wrap: anywhere;
+  height: auto;
+  padding-top: 10px;
+  padding-bottom: 10px;
 }
 
 /* Pill-shaped action badge (mockup); two classes so it beats theme.css .kcq-badge. */

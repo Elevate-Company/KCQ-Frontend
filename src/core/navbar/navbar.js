@@ -19,6 +19,7 @@ import {
 import '../../css/navbar/navbar.css';
 import { API_BASE_URL } from '../../config';
 import { initials } from '../../utils/format';
+import { recordLogout } from '../../utils/session';
 import useBookingNotifications from './useBookingNotifications';
 
 /*
@@ -197,6 +198,7 @@ function Navbar({ onToggleSidebar, sidebarCollapsed }) {
   };
 
   const confirmLogout = () => {
+    recordLogout(axios, API_BASE_URL);
     localStorage.clear();
     toast.success('Logged out successfully!');
     setShowLogoutModal(false);
