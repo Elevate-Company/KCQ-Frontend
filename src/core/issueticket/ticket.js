@@ -1,10 +1,8 @@
-import React, { useRef, useEffect, useState } from "react";
+import React, { useRef } from "react";
 import { Link, useLocation } from "react-router-dom";
-import axios from 'axios';
 import QRCode from 'qrcode.react';
 import { LuBanknote, LuPrinter, LuScissors, LuTicket } from 'react-icons/lu';
 import '../../css/issueticket/ticket.css';
-import { API_BASE_URL } from '../../config';
 import EmptyState from '../../components/ui/EmptyState';
 import { peso, formatDate, formatTime } from '../../utils/format';
 import gcashLogo from '../../assets/gcash-logo.png';
@@ -21,14 +19,9 @@ const capitalize = (value) => (value ? value.charAt(0).toUpperCase() + value.sli
 
 const Ticket = () => {
   const location = useLocation();
-  const tickets = location.state?.tickets || [];
-  const [ticketsToPrint, setTicketsToPrint] = useState([]);
+  // Tickets come from Issue Ticket. Opened directly (or after a refresh) there are none.
+  const ticketsToPrint = location.state?.tickets || [];
   const ticketRef = useRef(null);
-
-  useEffect(() => {
-    // Update the tickets state when component mounts or tickets change
-    setTicketsToPrint(tickets);
-  }, [tickets]);
 
   if (!ticketsToPrint.length) {
     return (
@@ -54,24 +47,6 @@ const Ticket = () => {
     }
     // If passenger is just an ID, return placeholder
     return 'N/A';
-  };
-
-  const getTripDetails = async (ticket) => {
-    if (!ticket.trip || typeof ticket.trip === 'number') {
-      const token = localStorage.getItem('accessToken');
-      try {
-        const response = await axios.get(`${API_BASE_URL}/api/trips/${ticket.trip}/`, {
-          headers: {
-            Authorization: `Token ${token}`,
-          },
-        });
-        return response.data;
-      } catch (error) {
-        console.error('Error fetching trip details:', error);
-        return null;
-      }
-    }
-    return ticket.trip;
   };
 
   // Helper function to format decimal values to 2 places
