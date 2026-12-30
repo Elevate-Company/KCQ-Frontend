@@ -1,28 +1,48 @@
-import React, { useState } from 'react';
-import { LuChevronDown, LuChevronUp, LuMail, LuMapPin, LuPhone } from 'react-icons/lu';
+import React, { useEffect, useState } from 'react';
+import { LuChevronDown, LuChevronUp, LuClock, LuMail, LuMapPin, LuPhone } from 'react-icons/lu';
 import '../../css/help/needhelp.css'; // Import custom CSS
+import { contactRows, loadSupportContact } from '../../utils/supportContact';
 
-const SUPPORT_EMAIL = 'elevatesolutionagency@gmail.com';
+const ICONS = { email: LuMail, phone: LuPhone, address: LuMapPin, hours: LuClock };
 
-const FAQS = [
-  {
-    q: 'How do I reset my password?',
-    a: 'On the login page, click "Forgot password?" and enter the email on your account. We\'ll email you a link to set a new password; it works once and expires in 1 hour. If your account has no email, ask your admin to reset it.',
-  },
-  {
-    q: 'How do I contact customer support?',
-    a: (
-      <>
-        You can contact customer support via email at{' '}
-        <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> or by phone at +1 234 567 890.
-      </>
-    ),
-  },
-];
+function faqs(contact) {
+  const email = contact?.email;
+  const phone = [contact?.hotline, contact?.mobile].filter(Boolean).join(' or ');
+  return [
+    {
+      q: 'How do I reset my password?',
+      a: 'On the login page, click "Forgot password?" and enter the email on your account. We\'ll email you a link to set a new password; it works once and expires in 1 hour. If your account has no email, ask your admin to reset it.',
+    },
+    {
+      q: 'How do I contact customer support?',
+      a: (
+        <>
+          {email || phone ? 'Contact KCQ Express' : 'Ask your admin for KCQ Express\'s contact details.'}
+          {email && <> by email at <a href={`mailto:${email}`}>{email}</a></>}
+          {email && phone && ' or'}
+          {phone && <> by phone at {phone}</>}
+          {(email || phone) && '.'}
+        </>
+      ),
+    },
+  ];
+}
 
 function NeedHelp() {
   // Which FAQ is expanded (-1 = none). The first one starts open.
   const [openFaq, setOpenFaq] = useState(0);
+  const [contact, setContact] = useState(null);
+  const [status, setStatus] = useState('loading');
+
+  useEffect(() => {
+    let active = true;
+    loadSupportContact()
+      .then((data) => { if (active) { setContact(data); setStatus('ready'); } })
+      .catch(() => { if (active) setStatus('error'); });
+    return () => { active = false; };
+  }, []);
+
+  const rows = contactRows(contact);
 
   return (
     <div className="help-page">
@@ -31,37 +51,32 @@ function NeedHelp() {
           <h3 className="kcq-card-title" id="help-contact-title">Contact support</h3>
           <p className="kcq-card-sub">If you need assistance, please contact our support team.</p>
         </div>
-        <ul className="help-contact-list">
-          <li className="help-contact-item">
-            <span className="kcq-icon-tile" aria-hidden="true">
-              <LuMail size={16} strokeWidth={1.75} />
-            </span>
-            <div className="help-contact-text">
-              <span className="help-contact-label">Email</span>
-              <span className="help-contact-value help-break">
-                <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>
-              </span>
-            </div>
-          </li>
-          <li className="help-contact-item">
-            <span className="kcq-icon-tile" aria-hidden="true">
-              <LuPhone size={16} strokeWidth={1.75} />
-            </span>
-            <div className="help-contact-text">
-              <span className="help-contact-label">Phone</span>
-              <span className="help-contact-value kcq-tnum">+1 234 567 890</span>
-            </div>
-          </li>
-          <li className="help-contact-item">
-            <span className="kcq-icon-tile" aria-hidden="true">
-              <LuMapPin size={16} strokeWidth={1.75} />
-            </span>
-            <div className="help-contact-text">
-              <span className="help-contact-label">Address</span>
-              <span className="help-contact-value">Montalban Rodriguez Rizal, Philippines</span>
-            </div>
-          </li>
-        </ul>
+        {status === 'loading' && <p className="kcq-help">Loading contact details…</p>}
+        {status !== 'loading' && rows.length === 0 && (
+          <p className="kcq-help">Contact details aren't available right now. Ask your admin.</p>
+        )}
+        {rows.length > 0 && (
+          <ul className="help-contact-list">
+            {rows.map(({ kind, label, value }) => {
+              const Icon = ICONS[kind];
+              return (
+                <li className="help-contact-item" key={kind}>
+                  <span className="kcq-icon-tile" aria-hidden="true">
+                    <Icon size={16} strokeWidth={1.75} />
+                  </span>
+                  <div className="help-contact-text">
+                    <span className="help-contact-label">{label}</span>
+                    {kind === 'email' ? (
+                      <span className="help-contact-value help-break"><a href={`mailto:${value}`}>{value}</a></span>
+                    ) : (
+                      <span className={`help-contact-value${kind === 'phone' ? ' kcq-tnum' : ''}`}>{value}</span>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </section>
 
       <section className="kcq-card" aria-labelledby="help-faq-title">
@@ -72,7 +87,7 @@ function NeedHelp() {
           </div>
         </div>
         <div className="help-faq">
-          {FAQS.map((faq, i) => {
+          {faqs(contact).map((faq, i) => {
             const open = openFaq === i;
             const Chevron = open ? LuChevronUp : LuChevronDown;
             return (
